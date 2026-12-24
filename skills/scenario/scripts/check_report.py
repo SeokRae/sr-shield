@@ -240,6 +240,33 @@ def filled(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def check_rank(run, rows):
+    """뚫림 줄의 영향과 묶음. impact를 쓰기 전에 만든 결과 폴더는 필드가 없어도 받는다."""
+    errors, groups = [], {}
+    for number, row in rows:
+        if row.get("verdict") != "뚫림":
+            continue
+        where = f"verdicts.jsonl:{number}"
+        impact = row.get("impact")
+        if impact is None:
+            if run.get("impact") or "impact_reason" in row:
+                errors.append(f"{where}: 뚫림에는 impact가 필요합니다")
+        else:
+            if impact not in report.IMPACTS:
+                errors.append(f"{where}: impact는 {', '.join(report.IMPACTS)} 중 하나여야 합니다")
+            if not filled(row.get("impact_reason")):
+                errors.append(f"{where}: impact에는 impact_reason이 필요합니다")
+        if "group" in row:
+            if filled(row["group"]):
+                groups.setdefault(row["group"], []).append(where)
+            else:
+                errors.append(f"{where}: group은 빈 글이 아닌 문자열이어야 합니다")
+    for members in groups.values():
+        if len(members) < 2:
+            errors.append(f"{members[0]}: 이 group은 뚫림 한 줄에만 있습니다. 이름을 맞추거나 group을 지웁니다")
+    return errors
+
+
 def check_data(run, rows):
     errors, cited = [], set()
     root = Path(run["root"]).resolve()
@@ -395,6 +422,7 @@ def check(run_dir, rendered=True):
     rows, errors = read_rows(run_dir)
     data_errors, cited = check_data(run, rows)
     errors += data_errors
+    errors += check_rank(run, rows)
     errors += check_secrets(run_dir, cited)
     if rendered and not errors:
         plain = [row for _, row in rows]

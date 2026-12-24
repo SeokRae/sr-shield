@@ -120,6 +120,7 @@ def start(args):
         "started": datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %z"),
         "types": types,
         "paths": paths,
+        "impact": True,
     }
     (run_dir / "run.json").write_text(json.dumps(run, ensure_ascii=False) + "\n", encoding="utf-8")
     if reason:
@@ -164,6 +165,9 @@ def finish(args):
     print("✔ 검사 통과")
     print("유형별 판정: " + ", ".join(f"{v} {s['counts'][v]}" for v in report.VERDICTS))
     print(f"뚫림 경로: {len(s['broken'])}건")
+    if s["broken"]:
+        print(report.count_line(s))
+        print("\n".join(report.reply_table(s)))
     print(report.review_line(s))
     print(f"리포트: {run_dir / 'report.html'}")
     print(f"리포트(마크다운): {run_dir / 'report.md'}")

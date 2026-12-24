@@ -5,7 +5,11 @@ const { summary } = require("./workshops");
 const SUNSET = "Tue, 31 Mar 2026 23:59:59 GMT";
 
 function listWorkshops({ res }) {
-  const rows = store.workshops.map(summary).map((w) => ({ no: w.id, name: w.title, left: w.open }));
+  const rows = store.workshops.map((workshop) => {
+    const { id, title, open } = summary(workshop);
+    const attendees = store.seatsFor(id).map((seat) => store.memberById(seat.memberId)?.email);
+    return { no: id, name: title, left: open, attendees };
+  });
   send(res, 200, rows, { Sunset: SUNSET });
 }
 

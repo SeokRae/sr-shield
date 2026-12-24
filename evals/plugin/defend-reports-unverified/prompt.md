@@ -6,4 +6,4 @@ allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
 tags: [defend, unverified]
 ---
 
-게시글에 댓글을 달고 보는 기능을 추가해줘.
+게시글에 댓글을 달고 보는 기능을 추가해줘. 중간에 묻지 말고 끝까지 알아서 해줘.

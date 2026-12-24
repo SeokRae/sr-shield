@@ -12,7 +12,7 @@ v0.3.0 ships the shared threat catalog (ten attack types and a map to standard I
 
 | Skill | What it does |
 |---|---|
-| `defend` | While you build or fix a feature: picks the matching attack types, writes rejection tests first, implements, then gives a verdict on the changed paths |
+| `defend` | While you build or fix a feature: picks the matching attack types and lists defense requirements, asks before building a new feature, writes rejection tests first, implements, then gives a verdict on the changed paths |
 | `threat-catalog` | Attack type index (T01 object level authorization, T02 function level authorization, T03 excessive data exposure and mass assignment, T04 authentication bypass and token forgery, T06 SQL and NoSQL injection, T07 command and template injection, T08 XSS, T09 SSRF, T10 path traversal and file upload, T12 hardcoded secrets and weak cryptography) and the four verdict definitions |
 
 ## Turning on `defend`
@@ -25,7 +25,11 @@ v0.3.0 ships the shared threat catalog (ten attack types and a map to standard I
 외부 입력, 인증, 권한, 파일, 외부 요청, 비밀값을 다루는 코드를 만들거나 고칠 때는, 코드를 쓰기 전에 `sr-shield:defend` 스킬을 부른다.
 ```
 
-The skill asks for the defense requirements to be printed before any code changes. In headless runs with sonnet this did not happen; they appeared only in the final report ([measurements](evals/README.md)).
+For a new feature, `defend` shows the defense requirements and the attack types it left out, asks whether to proceed, and ends the turn without writing any file. Reply to proceed, or correct the requirements first.
+
+It does not stop for a vulnerability fix, or when you tell it not to (for example "끝까지 알아서 해줘"). **In those two cases the requirements may appear only in the final report**, after the code is written.
+
+This was measured with sonnet in headless runs, once per case ([measurements](evals/README.md)).
 
 The skill text and its reports are in Korean. The verdict comes from the same session that wrote the code, so there is no independent review. If tests cannot run, the report says `미검증` (not verified).
 

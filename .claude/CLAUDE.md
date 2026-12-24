@@ -22,6 +22,7 @@ evals/
   README.md                             # 평가 실행 방법과 측정 기록
   fixtures/                             # 평가와 시험 실행에 쓰는 작은 앱
   plugin/                               # claude plugin eval 케이스
+  bench/                                # 판정 정확도 시험: 앱, 정답(expected.jsonl), score.py
 ```
 
 ## 저장소 규칙
@@ -67,6 +68,7 @@ evals/
 
 ```bash
 python3 scripts/validate-structure.py
+python3 evals/bench/score.py --self-test
 claude plugin validate --strict .
 claude --plugin-dir .   # 스킬 목록에 sr-shield 스킬이 나오는지 확인
 ```

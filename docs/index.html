@@ -172,9 +172,9 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
 
 <header class="hero">
   <div>
-    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.5.1<!-- /gen:version --></small></p>
+    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.6.0<!-- /gen:version --></small></p>
     <h1>이 공격이 내 코드에서 막히는지 근거와 함께 답하고, 막으면서 개발하게 돕습니다</h1>
-    <p class="lead">공개 표준에서 고른 공격 유형 <!-- gen:count -->10<!-- /gen:count -->개가 기준입니다. 언어와 프레임워크는 가리지 않아요.</p>
+    <p class="lead">공개 표준에서 고른 공격 유형 <!-- gen:count -->21<!-- /gen:count -->개가 기준입니다. 언어와 프레임워크는 가리지 않아요.</p>
     <div class="install">
       <header><strong>설치</strong><span><span class="note" id="copied" role="status"></span> <button type="button" class="copy">명령 복사</button></span></header>
       <pre><code id="cmd">claude plugin marketplace add <span class="nb">SeokRae/sr-shield</span>
@@ -383,14 +383,15 @@ OK</code></pre>
   <p>묶음을 고르고, 유형을 누르면 공격 요지와 방어 요건, 표준 링크가 열립니다. 여기에 없는 유형은 이 목록으로 판정하지 않아요.</p>
 <!-- gen:types -->
 <div class="controls filter" role="group" aria-label="묶음 고르기">
-<button type="button" data-filter="" aria-pressed="true">전체 <span>10</span></button>
+<button type="button" data-filter="" aria-pressed="true">전체 <span>21</span></button>
 <button type="button" data-filter="권한" aria-pressed="false">권한 <span>3</span></button>
-<button type="button" data-filter="인증" aria-pressed="false">인증 <span>1</span></button>
-<button type="button" data-filter="입력" aria-pressed="false">입력 <span>5</span></button>
-<button type="button" data-filter="비밀" aria-pressed="false">비밀 <span>1</span></button>
+<button type="button" data-filter="인증" aria-pressed="false">인증 <span>2</span></button>
+<button type="button" data-filter="입력" aria-pressed="false">입력 <span>8</span></button>
+<button type="button" data-filter="비밀과 설정" aria-pressed="false">비밀과 설정 <span>4</span></button>
+<button type="button" data-filter="운영" aria-pressed="false">운영 <span>4</span></button>
 </div>
-<section class="group" data-group="권한" aria-labelledby="g-권한">
-<h3 id="g-권한">권한 <span>로그인한 사람이 해도 되는 일인가</span></h3>
+<section class="group" data-group="권한" aria-labelledby="g-1">
+<h3 id="g-1">권한 <span>로그인한 사람이 해도 되는 일인가</span></h3>
 <div class="cards">
 <details class="type" id="T01">
 <summary><span class="tid">T01</span><span class="tname">객체 단위 인가 우회</span><span class="tsig">요청이 보낸 식별자로 데이터를 읽거나 바꾼다</span></summary>
@@ -452,25 +453,28 @@ OK</code></pre>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.3.3</a></li>
 </ul></div></details>
 </div></section>
-<section class="group" data-group="인증" aria-labelledby="g-인증">
-<h3 id="g-인증">인증 <span>요청한 사람이 정말 그 사람인가</span></h3>
+<section class="group" data-group="인증" aria-labelledby="g-2">
+<h3 id="g-2">인증 <span>요청한 사람이 정말 그 사람인가</span></h3>
 <div class="cards">
 <details class="type" id="T04">
 <summary><span class="tid">T04</span><span class="tname">인증 우회와 토큰 위조</span><span class="tsig">로그인, 세션, 토큰, 콜백 확인이 있다</span></summary>
 <div class="tbody">
 <h4>공격 요지</h4>
-<p>공격자가 자격증명 없이, 또는 직접 만든 증표로 인증된 사용자가 됩니다. 인증 확인이 빠진 경로를 부르거나, 서명과 만료를 확인하지 않는 토큰을 고쳐 보냅니다. 서명 키나 비밀번호가 코드에 있는 문제는 T12에서 봅니다. 자격증명 대입과 세션 고정은 이 유형에서 다루지 않습니다.</p>
+<p>공격자가 자격증명 없이, 또는 직접 만든 증표로 인증된 사용자가 됩니다. 인증 확인이 빠진 경로를 부르거나, 서명과 만료를 확인하지 않는 토큰을 고쳐 보냅니다. 서명 키나 비밀번호가 코드에 있는 문제는 T12에서 봅니다. 자격증명 대입과 세션 고정은 T05에서 봅니다. 앞단이 붙인다고 가정한 헤더를 요청자가 직접 보내 원 IP나 신원을 속이는 것은 이 유형에서 봅니다.</p>
 <h4>방어 요건</h4><ul>
 <li>공개로 정한 경로 밖은 모두 인증을 요구한다.</li>
 <li>토큰은 신뢰할 수 있는 서버에서 서명, 만료, 발급자, 대상 서비스를 검증한 뒤에 내용을 쓴다.</li>
 <li>허용하는 서명 방식과 키 출처를 서버 설정에 고정한다.</li>
 <li>로그아웃과 계정 변경 뒤에는 이전 세션과 토큰을 쓸 수 없게 한다.</li>
 <li>검증 중 오류는 거부로 처리한다.</li>
+<li>요청자가 보낼 수 있는 헤더를 신원이나 원 IP의 근거로 쓰지 않는다. 앞단이 붙이는 헤더는 앞단이 요청자의 값을 지운다.</li>
 </ul><h4>표준</h4><ul class="std">
 <li><a href="https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/">API2:2023</a> Broken Authentication</li>
 <li><a href="https://top10.owasp.org/2025/A07_2025-Authentication_Failures/">A07:2025</a> Authentication Failures</li>
 <li><a href="https://cwe.mitre.org/data/definitions/306.html">CWE-306</a></li>
 <li><a href="https://cwe.mitre.org/data/definitions/347.html">CWE-347</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/348.html">CWE-348</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x13-V4-API-and-Web-Service.md">ASVS v5.0.0-4.1.3</a></li>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md">ASVS v5.0.0-7.2.1</a></li>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md">ASVS v5.0.0-7.4.1</a></li>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md">ASVS v5.0.0-9.1.1</a></li>
@@ -478,10 +482,30 @@ OK</code></pre>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md">ASVS v5.0.0-9.1.3</a></li>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md">ASVS v5.0.0-9.2.1</a></li>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md">ASVS v5.0.0-9.2.3</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.3.4</a></li>
+</ul></div></details>
+<details class="type" id="T05">
+<summary><span class="tid">T05</span><span class="tname">자격증명 대입과 세션 고정</span><span class="tsig">비밀번호나 확인 코드를 맞히면 들어올 수 있고, 로그인 세션을 만든다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 다른 곳에서 얻은 계정 목록이나 흔한 비밀번호를 로그인에 반복해 넣어 계정을 얻습니다. 짧은 확인 코드를 끝까지 대입하기도 합니다. 또는 자기가 아는 세션 식별자를 피해자에게 쓰게 한 뒤, 피해자가 로그인하면 그 세션으로 들어갑니다. 신원 확인 자체가 빠지거나 속는 문제는 T04에서 봅니다. 로그인과 확인 코드가 아닌 기능의 반복 호출은 T16에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>비밀값 확인에는 계정 기준의 실패 한도나 점점 길어지는 지연을 둔다.</li>
+<li>로그인에 성공하면 세션 식별자를 새로 발급한다.</li>
+<li>세션 식별자는 서버가 만든 것만 받는다.</li>
+<li>실패 응답은 계정 존재 여부와 관계없이 같게 한다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/">API2:2023</a> Broken Authentication</li>
+<li><a href="https://top10.owasp.org/2025/A07_2025-Authentication_Failures/">A07:2025</a> Authentication Failures</li>
+<li><a href="https://cwe.mitre.org/data/definitions/307.html">CWE-307</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/384.html">CWE-384</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x15-V6-Authentication.md">ASVS v5.0.0-6.3.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x15-V6-Authentication.md">ASVS v5.0.0-6.3.8</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md">ASVS v5.0.0-7.2.4</a></li>
 </ul></div></details>
 </div></section>
-<section class="group" data-group="입력" aria-labelledby="g-입력">
-<h3 id="g-입력">입력 <span>밖에서 온 값이 명령, 화면, 주소, 경로가 되는가</span></h3>
+<section class="group" data-group="입력" aria-labelledby="g-3">
+<h3 id="g-3">입력 <span>밖에서 온 값과 요청이 명령, 화면, 주소, 경로, 동작이 되는가</span></h3>
 <div class="cards">
 <details class="type" id="T06">
 <summary><span class="tid">T06</span><span class="tname">SQL, NoSQL 인젝션</span><span class="tsig">외부 입력이 데이터베이스 질의를 만드는 데 쓰인다</span></summary>
@@ -547,7 +571,7 @@ OK</code></pre>
 <summary><span class="tid">T09</span><span class="tname">SSRF</span><span class="tsig">서버가 외부에서 받은 주소로 요청을 보낸다</span></summary>
 <div class="tbody">
 <h4>공격 요지</h4>
-<p>공격자가 서버가 요청을 보낼 대상을 바꿉니다. 서버는 자기 위치와 권한으로 요청을 보내므로, 공격자는 바깥에서 닿지 않는 내부 서비스와 관리용 주소에 접근합니다. 응답이 돌아오지 않아도 내부 상태를 바꾸거나 존재를 알아낼 수 있습니다. 로컬 파일 경로를 바꾸는 것은 T10에서 봅니다.</p>
+<p>공격자가 서버가 요청을 보낼 대상을 바꿉니다. 서버는 자기 위치와 권한으로 요청을 보내므로, 공격자는 바깥에서 닿지 않는 내부 서비스와 관리용 주소에 접근합니다. 응답이 돌아오지 않아도 내부 상태를 바꾸거나 존재를 알아낼 수 있습니다. 로컬 파일 경로를 바꾸는 것은 T10에서 봅니다. 대상 주소는 서버가 정하고 돌아온 응답의 내용을 믿는 것은 T20에서 봅니다. XML 해석기가 외부 참조를 가져오는 것은 T11에서 봅니다.</p>
 <h4>방어 요건</h4><ul>
 <li>보낼 수 있는 대상을 허용 목록으로 제한한다.</li>
 <li>스킴과 포트를 고정한다.</li>
@@ -586,15 +610,65 @@ OK</code></pre>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x14-V5-File-Handling.md">ASVS v5.0.0-5.3.2</a></li>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x14-V5-File-Handling.md">ASVS v5.0.0-5.3.3</a></li>
 </ul></div></details>
+<details class="type" id="T11">
+<summary><span class="tid">T11</span><span class="tname">역직렬화와 XXE</span><span class="tsig">데이터에서 객체를 되살리거나 XML을 해석한다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 객체를 되살리는 형식의 데이터를 보내, 서버가 의도하지 않은 종류의 객체를 만들거나 그 과정에서 코드를 실행하게 합니다. 또는 XML 문서에 외부 참조와 문서 형식 정의를 넣어, 해석기가 서버의 파일을 읽거나 내부로 요청을 보내거나 자원을 다 쓰게 합니다. 해석기의 그런 동작은 T09와 T10이 아니라 이 유형으로 셉니다. 문자열을 코드나 명령으로 실행하는 것은 T07에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>믿지 않는 데이터는 객체 종류를 담을 수 없는 형식으로 받는다.</li>
+<li>종류를 담는 형식을 써야 하면 허용 목록을 객체 생성 전에 적용한다.</li>
+<li>XML 해석기는 문서 형식 정의와 외부 참조를 끈다.</li>
+<li>해석할 데이터의 크기와 중첩 깊이를 제한한다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/">A02:2025</a> Security Misconfiguration</li>
+<li><a href="https://top10.owasp.org/2025/A08_2025-Software_or_Data_Integrity_Failures/">A08:2025</a> Software or Data Integrity Failures</li>
+<li><a href="https://cwe.mitre.org/data/definitions/502.html">CWE-502</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/611.html">CWE-611</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x10-V1-Encoding-and-Sanitization.md">ASVS v5.0.0-1.5.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x10-V1-Encoding-and-Sanitization.md">ASVS v5.0.0-1.5.2</a></li>
+</ul></div></details>
+<details class="type" id="T15">
+<summary><span class="tid">T15</span><span class="tname">CSRF</span><span class="tsig">브라우저가 자동으로 붙이는 인증으로 상태를 바꾼다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 만든 페이지를 로그인한 피해자가 열면, 브라우저가 피해자의 인증 정보를 붙여 공격 대상 서비스에 요청을 보냅니다. 서버가 그 요청이 자기 화면에서 왔는지 확인하지 않으면, 피해자의 권한으로 상태가 바뀝니다. 같은 서비스 안에서 스크립트를 실행하는 것은 T08에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>상태를 바꾸는 요청은 위조할 수 없는 확인 값이나 출처 확인을 요구한다.</li>
+<li>인증 쿠키에는 같은 사이트 속성을 건다.</li>
+<li>조회 방식 요청은 상태를 바꾸지 않는다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/">A01:2025</a> Broken Access Control</li>
+<li><a href="https://cwe.mitre.org/data/definitions/352.html">CWE-352</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.3.2</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.5.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.5.2</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.5.3</a></li>
+</ul></div></details>
+<details class="type" id="T20">
+<summary><span class="tid">T20</span><span class="tname">외부 API 응답을 그대로 믿음</span><span class="tsig">다른 서비스를 불러 그 응답을 쓴다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 우리가 부르는 외부 서비스를 장악하거나, 그 서비스에 자기 값을 저장해 둡니다. 우리 서버가 응답을 검증 없이 저장하고, 화면에 넣고, 질의와 경로를 만들고, 권한이나 수량의 근거로 쓰면 외부의 값이 우리 시스템을 움직입니다. 우리가 요청을 보내는 대상 주소를 공격자가 정하는 것은 T09에서 봅니다. 외부가 우리를 부르는 알림의 진위 확인은 T04에서 봅니다. 우리가 부른 응답이 원천인 값이 명령, 질의, 화면, 경로에 닿으면, 해당 주입 유형이 아니라 이 유형으로 한 번 셉니다.</p>
+<h4>방어 요건</h4><ul>
+<li>외부 응답은 바깥 입력과 같은 규칙으로 검증한다.</li>
+<li>필요한 칸만 골라 저장한다.</li>
+<li>권한과 수량을 외부 값만으로 정하지 않는다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://api-security.owasp.org/editions/2023/en/0xaa-unsafe-consumption-of-apis/">API10:2023</a> Unsafe Consumption of APIs</li>
+<li><a href="https://cwe.mitre.org/data/definitions/20.html">CWE-20</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/345.html">CWE-345</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md">ASVS v5.0.0-2.2.1</a></li>
+</ul></div></details>
 </div></section>
-<section class="group" data-group="비밀" aria-labelledby="g-비밀">
-<h3 id="g-비밀">비밀 <span>비밀값과 암호를 안전하게 다루는가</span></h3>
+<section class="group" data-group="비밀과 설정" aria-labelledby="g-4">
+<h3 id="g-4">비밀과 설정 <span>비밀값, 설정, 가져온 코드, 남은 처리부를 안전하게 다루는가</span></h3>
 <div class="cards">
 <details class="type" id="T12">
 <summary><span class="tid">T12</span><span class="tname">하드코딩된 비밀과 약한 암호</span><span class="tsig">외부 자원에 접속하거나 서명, 암호화, 난수를 쓴다</span></summary>
 <div class="tbody">
 <h4>공격 요지</h4>
-<p>공격자가 소스, 설정 파일, 배포물, 이력에서 비밀값을 얻어 그대로 씁니다. 또는 약한 암호 방식을 깨거나 추측할 수 있는 난수를 맞힙니다. 그 결과는 서비스 접근, 토큰 위조, 저장 데이터 해독, 비밀번호 복원입니다. 토큰 검증 절차의 결함은 T04에서 봅니다.</p>
+<p>공격자가 소스, 설정 파일, 배포물, 이력에서 비밀값을 얻어 그대로 씁니다. 또는 약한 암호 방식을 깨거나 추측할 수 있는 난수를 맞힙니다. 그 결과는 서비스 접근, 토큰 위조, 저장 데이터 해독, 비밀번호 복원입니다. 토큰 검증 절차의 결함은 T04에서 봅니다. 디버그 모드, 출처 허용, 쿠키 속성처럼 비밀값이 아닌 설정은 T13에서, 비밀값이 로그에 남는 것은 T18에서 봅니다.</p>
 <h4>방어 요건</h4><ul>
 <li>비밀값을 소스와 배포물에 넣지 않는다.</li>
 <li>이미 노출된 값은 지우는 것으로 끝내지 않고 폐기하고 새로 발급한다.</li>
@@ -616,8 +690,186 @@ OK</code></pre>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x20-V11-Cryptography.md">ASVS v5.0.0-11.5.1</a></li>
 <li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x22-V13-Configuration.md">ASVS v5.0.0-13.3.1</a></li>
 </ul></div></details>
+<details class="type" id="T13">
+<summary><span class="tid">T13</span><span class="tname">설정 오류와 노출</span><span class="tsig">서버 설정, 응답 헤더, 쿠키, 정적 파일 제공을 정한다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 운영에 남은 편의 설정을 씁니다. 켜진 디버그 모드로 내부 정보나 실행 기능을 얻고, 넓게 연 출처 허용으로 다른 사이트에서 응답을 읽고, 속성이 빠진 쿠키를 훔치고, 열린 목록과 관리 기능과 저장소 메타 파일을 읽습니다. 비밀값이나 약한 암호 방식이 저장소에 있는 것은 T12에서 봅니다. 쓰지 않아야 할 처리부가 코드에 남아 있는 것은 T19에서 봅니다. 요청 위조를 위한 쿠키의 같은 사이트 속성은 T15에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>운영 기본값을 안전한 쪽으로 둔다. 위험한 기능은 명시해야 켜진다.</li>
+<li>출처 허용은 목록으로 관리한다.</li>
+<li>세션 쿠키에는 전송 제한과 스크립트 접근 차단을 건다.</li>
+<li>진단과 관리 기능은 인증하거나 내부에서만 연다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://api-security.owasp.org/editions/2023/en/0xa8-security-misconfiguration/">API8:2023</a> Security Misconfiguration</li>
+<li><a href="https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/">A02:2025</a> Security Misconfiguration</li>
+<li><a href="https://cwe.mitre.org/data/definitions/489.html">CWE-489</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/548.html">CWE-548</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/614.html">CWE-614</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/942.html">CWE-942</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/1004.html">CWE-1004</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.3.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.3.4</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.4.2</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x22-V13-Configuration.md">ASVS v5.0.0-13.4.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x22-V13-Configuration.md">ASVS v5.0.0-13.4.2</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x22-V13-Configuration.md">ASVS v5.0.0-13.4.3</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x22-V13-Configuration.md">ASVS v5.0.0-13.4.5</a></li>
+</ul></div></details>
+<details class="type" id="T14">
+<summary><span class="tid">T14</span><span class="tname">공급망</span><span class="tsig">외부 꾸러미, 이미지, 내려받는 파일, 외부 스크립트를 쓴다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 가져다 쓰는 코드를 바꿔 빌드 환경이나 운영 환경, 사용자의 브라우저에서 자기 코드를 실행합니다. 고정하지 않은 버전, 확인 없이 받아 실행하는 파일, 외부에서 그대로 불러오는 스크립트, 내부 이름과 같은 공개 꾸러미가 통로입니다. 알려진 취약 버전인지는 이 유형에서 조회하지 않습니다.</p>
+<h4>방어 요건</h4><ul>
+<li>의존성은 잠금 파일로 고정하고, 빌드는 잠금대로만 설치한다.</li>
+<li>내려받는 실행 파일은 고정한 해시나 서명을 확인한다.</li>
+<li>외부에서 불러오는 화면 자원에는 무결성 값을 둔다.</li>
+<li>내부 꾸러미는 정한 저장소에서만 가져온다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/">A03:2025</a> Software Supply Chain Failures</li>
+<li><a href="https://top10.owasp.org/2025/A08_2025-Software_or_Data_Integrity_Failures/">A08:2025</a> Software or Data Integrity Failures</li>
+<li><a href="https://cwe.mitre.org/data/definitions/494.html">CWE-494</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/829.html">CWE-829</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x12-V3-Web-Frontend-Security.md">ASVS v5.0.0-3.6.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.2.4</a></li>
+</ul></div></details>
+<details class="type" id="T19">
+<summary><span class="tid">T19</span><span class="tname">방치된 API</span><span class="tsig">옛 버전, 개발용, 폐기 예정 처리부가 남아 있다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 관리에서 빠진 처리부를 찾아 씁니다. 새 버전이 나온 뒤에도 남은 옛 버전, 폐기하기로 한 기능, 시험과 개발용 처리부에는 뒤에 더한 방어가 없는 경우가 많습니다. 설정 값이 위험하게 켜진 것은 T13에서 봅니다. 현재 기능의 방어가 빠진 것은 그 방어의 유형에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>쓰지 않는 처리부는 등록에서 뺀다.</li>
+<li>개발용 기능은 운영에 싣지 않는다.</li>
+<li>여러 버전을 두면 같은 방어를 적용한다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://api-security.owasp.org/editions/2023/en/0xa9-improper-inventory-management/">API9:2023</a> Improper Inventory Management</li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.2.3</a></li>
+</ul></div></details>
+</div></section>
+<section class="group" data-group="운영" aria-labelledby="g-5">
+<h3 id="g-5">운영 <span>많이, 동시에, 실패할 때도 규칙이 지켜지고 흔적이 남는가</span></h3>
+<div class="cards">
+<details class="type" id="T16">
+<summary><span class="tid">T16</span><span class="tname">자원 고갈과 업무 흐름 남용</span><span class="tsig">요청이 크기나 횟수를 정하거나, 한도와 단계가 있는 업무가 있다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 하나하나는 정상인 요청으로 피해를 냅니다. 크기나 개수를 크게 지정해 서버의 자원과 비용을 소모시키고, 업무 기능을 자동으로 반복해 선착순 물량이나 혜택을 쓸어 가고, 정해진 단계를 건너뜁니다. 되돌리기 어려운 업무를 한 사람이 혼자 끝낼 수 있으면, 그 계정 하나만 얻거나 마음먹은 내부자 한 명이 피해를 냅니다. 요청을 동시에 보내야만 규칙이 깨지는 것은 T21에서 봅니다. 로그인과 확인 코드의 대입은 T05에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>요청이 정하는 크기와 개수에는 서버의 상한을 둔다.</li>
+<li>업무 한도와 단계 순서는 서버가 확인한다.</li>
+<li>되돌리기 어려운 업무는 요청한 사람이 아닌 다른 사람의 승인을 받는다.</li>
+<li>비용이 큰 기능은 신원 기준으로 호출을 제한한다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/">API4:2023</a> Unrestricted Resource Consumption</li>
+<li><a href="https://api-security.owasp.org/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/">API6:2023</a> Unrestricted Access to Sensitive Business Flows</li>
+<li><a href="https://top10.owasp.org/2025/A06_2025-Insecure_Design/">A06:2025</a> Insecure Design</li>
+<li><a href="https://cwe.mitre.org/data/definitions/400.html">CWE-400</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/770.html">CWE-770</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/799.html">CWE-799</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/841.html">CWE-841</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md">ASVS v5.0.0-2.3.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md">ASVS v5.0.0-2.3.5</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md">ASVS v5.0.0-2.4.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.2.2</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.3.4</a></li>
+</ul></div></details>
+<details class="type" id="T17">
+<summary><span class="tid">T17</span><span class="tname">예외 처리 실패</span><span class="tsig">확인이나 여러 단계의 변경이 오류를 만날 수 있다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 일부러 오류를 냅니다. 확인 절차가 오류를 만나 통과로 처리하면 방어를 지나가고, 여러 단계의 처리가 중간에 멈추면 어긋난 상태가 남습니다. 오류 응답에 내부 정보가 실리면 다음 공격의 재료가 됩니다. 처리되지 않은 오류 하나로 서비스 전체가 멈추기도 합니다. 로그에 무엇을 남기고 빠뜨리는지는 T18에서 봅니다. 디버그 설정이 오류 상세를 내보내는 것은 T13에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>확인에 실패하거나 확인할 수 없으면 거부한다.</li>
+<li>함께 성공해야 하는 변경은 함께 되돌린다.</li>
+<li>요청자에게는 내부 정보가 없는 오류를 돌려준다.</li>
+<li>마지막 오류 처리부를 둔다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/">A10:2025</a> Mishandling of Exceptional Conditions</li>
+<li><a href="https://cwe.mitre.org/data/definitions/209.html">CWE-209</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/636.html">CWE-636</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/754.html">CWE-754</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/755.html">CWE-755</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md">ASVS v5.0.0-2.3.3</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.5.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.5.2</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.5.3</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.5.4</a></li>
+</ul></div></details>
+<details class="type" id="T18">
+<summary><span class="tid">T18</span><span class="tname">로그 누락과 로그 인젝션</span><span class="tsig">나중에 확인할 보안 사건이 있거나, 요청 값이 로그에 들어간다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 흔적 없이 반복해 시도합니다. 실패한 로그인과 거부한 권한 요청, 되돌리기 어려운 변경이 기록되지 않으면 침해를 알아채거나 추적할 수 없습니다. 입력에 줄 바꿈이나 구분 문자를 넣어 가짜 기록을 만들기도 합니다. 로그에 비밀값이 남으면 로그를 읽는 사람이 그 값을 씁니다. 오류를 삼켜 처리가 계속되는 문제는 T17에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>인증 결과, 권한 거부, 중요한 변경을 신원과 함께 남긴다.</li>
+<li>바깥 값은 줄을 만들거나 형식을 깨지 못하게 남긴다.</li>
+<li>비밀값은 남기지 않거나 가린다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/">A09:2025</a> Security Logging and Alerting Failures</li>
+<li><a href="https://cwe.mitre.org/data/definitions/117.html">CWE-117</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/223.html">CWE-223</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/532.html">CWE-532</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/778.html">CWE-778</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.2.5</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.3.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.3.2</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x25-V16-Security-Logging-and-Error-Handling.md">ASVS v5.0.0-16.4.1</a></li>
+</ul></div></details>
+<details class="type" id="T21">
+<summary><span class="tid">T21</span><span class="tname">동시 요청으로 중복 처리</span><span class="tsig">확인한 뒤 바꾸거나, 한 번만 되어야 하는 처리가 있다</span></summary>
+<div class="tbody">
+<h4>공격 요지</h4>
+<p>공격자가 같은 요청을 동시에 여러 번 보냅니다. 서버가 먼저 확인하고 나중에 바꾸면, 모든 요청이 바뀌기 전의 상태를 보고 확인을 통과합니다. 한 번만 되어야 할 처리가 여러 번 되고, 한도와 재고가 음수가 됩니다. 차례로 보내도 반복되는 것은 T16에서 봅니다.</p>
+<h4>방어 요건</h4><ul>
+<li>확인과 변경을 나누지 않는다.</li>
+<li>한 번만 되어야 하는 것은 저장 계층의 제약으로 보장한다.</li>
+<li>같은 데이터를 바꾸는 모든 경로에 같은 방식을 쓴다.</li>
+</ul><h4>표준</h4><ul class="std">
+<li><a href="https://top10.owasp.org/2025/A06_2025-Insecure_Design/">A06:2025</a> Insecure Design</li>
+<li><a href="https://cwe.mitre.org/data/definitions/362.html">CWE-362</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/367.html">CWE-367</a></li>
+<li><a href="https://cwe.mitre.org/data/definitions/837.html">CWE-837</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md">ASVS v5.0.0-2.3.3</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md">ASVS v5.0.0-2.3.4</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.4.1</a></li>
+<li><a href="https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md">ASVS v5.0.0-15.4.2</a></li>
+</ul></div></details>
 </div></section>
 <!-- /gen:types -->
+  <details class="more" id="coverage">
+    <summary>표준 20개 항목마다 다루는 범위</summary>
+    <p class="note">다루는 유형이 있어도 그 항목의 모든 약점을 점검한다는 뜻은 아닙니다. 유형 번호를 누르면 그 유형이 열립니다.</p>
+<!-- gen:coverage -->
+<h3>OWASP Top 10 2025</h3>
+<ul class="rows">
+<li><strong>A01:2025</strong> Broken Access Control<br>다루는 유형: <a href="#T01">T01</a> <a href="#T02">T02</a> <a href="#T03">T03</a> <a href="#T09">T09</a> <a href="#T10">T10</a> <a href="#T15">T15</a><br><span class="note">다루지 않는 범위: 저장소 밖에서 정하는 접근 정책(클라우드 권한, 앞단 장비의 경로 차단)</span></li>
+<li><strong>A02:2025</strong> Security Misconfiguration<br>다루는 유형: <a href="#T11">T11</a> <a href="#T13">T13</a><br><span class="note">다루지 않는 범위: 운영 서버, 클라우드, 앞단 장비의 실제 설정 값. 저장소에 없으면 확인하지 못함</span></li>
+<li><strong>A03:2025</strong> Software Supply Chain Failures<br>다루는 유형: <a href="#T14">T14</a><br><span class="note">다루지 않는 범위: 알려진 취약 버전 조회, 관리가 끊긴 구성 요소 판별, 빌드 시스템의 접근 권한</span></li>
+<li><strong>A04:2025</strong> Cryptographic Failures<br>다루는 유형: <a href="#T12">T12</a><br><span class="note">다루지 않는 범위: 전송 구간의 통신 규약과 인증서 설정, 키 교체와 보관 절차</span></li>
+<li><strong>A05:2025</strong> Injection<br>다루는 유형: <a href="#T06">T06</a> <a href="#T07">T07</a> <a href="#T08">T08</a><br><span class="note">다루지 않는 범위: 디렉터리 질의, 메일 헤더, 문서 수식처럼 색인에 없는 해석기로 가는 입력</span></li>
+<li><strong>A06:2025</strong> Insecure Design<br>다루는 유형: <a href="#T10">T10</a> <a href="#T16">T16</a> <a href="#T21">T21</a><br><span class="note">다루지 않는 범위: 설계 단계의 위협 분석과 요구사항 누락 전반. 코드에서 확인되는 업무 규칙만 봅니다</span></li>
+<li><strong>A07:2025</strong> Authentication Failures<br>다루는 유형: <a href="#T04">T04</a> <a href="#T05">T05</a> <a href="#T12">T12</a><br><span class="note">다루지 않는 범위: 다중 인증 도입 여부, 비밀번호 작성 규칙, 외부 인증 제공자의 설정</span></li>
+<li><strong>A08:2025</strong> Software or Data Integrity Failures<br>다루는 유형: <a href="#T03">T03</a> <a href="#T11">T11</a> <a href="#T14">T14</a><br><span class="note">다루지 않는 범위: 배포 절차의 접근 권한, 저장한 데이터의 변조 탐지</span></li>
+<li><strong>A09:2025</strong> Security Logging and Alerting Failures<br>다루는 유형: <a href="#T18">T18</a><br><span class="note">다루지 않는 범위: 경보 규칙, 탐지와 대응 절차, 기록 보관 기간</span></li>
+<li><strong>A10:2025</strong> Mishandling of Exceptional Conditions<br>다루는 유형: <a href="#T17">T17</a><br><span class="note">다루지 않는 범위: 메모리 관리 오류처럼 언어 실행 환경 수준의 결함</span></li>
+</ul>
+<h3>API Security Top 10 2023</h3>
+<ul class="rows">
+<li><strong>API1:2023</strong> Broken Object Level Authorization<br>다루는 유형: <a href="#T01">T01</a><br><span class="note">다루지 않는 범위: 저장소 밖의 정책 서버가 정하는 객체 권한</span></li>
+<li><strong>API2:2023</strong> Broken Authentication<br>다루는 유형: <a href="#T04">T04</a> <a href="#T05">T05</a><br><span class="note">다루지 않는 범위: 다중 인증, 외부 인증 제공자의 설정</span></li>
+<li><strong>API3:2023</strong> Broken Object Property Level Authorization<br>다루는 유형: <a href="#T03">T03</a><br><span class="note">다루지 않는 범위: 실행 중 응답에만 나타나는 필드. 코드에서 보이는 필드만 봅니다</span></li>
+<li><strong>API4:2023</strong> Unrestricted Resource Consumption<br>다루는 유형: <a href="#T16">T16</a><br><span class="note">다루지 않는 범위: 네트워크 계층의 서비스 거부, 앞단 장비의 호출 빈도와 본문 크기 한도</span></li>
+<li><strong>API5:2023</strong> Broken Function Level Authorization<br>다루는 유형: <a href="#T02">T02</a><br><span class="note">다루지 않는 범위: 앞단 장비가 정하는 경로별 접근 정책</span></li>
+<li><strong>API6:2023</strong> Unrestricted Access to Sensitive Business Flows<br>다루는 유형: <a href="#T16">T16</a><br><span class="note">다루지 않는 범위: 사람과 자동화 프로그램을 가려내는 탐지</span></li>
+<li><strong>API7:2023</strong> Server Side Request Forgery<br>다루는 유형: <a href="#T09">T09</a><br><span class="note">다루지 않는 범위: 방화벽처럼 저장소 밖의 네트워크 차단 규칙</span></li>
+<li><strong>API8:2023</strong> Security Misconfiguration<br>다루는 유형: <a href="#T13">T13</a><br><span class="note">다루지 않는 범위: 실제 배포 환경의 설정, 보안 갱신 적용 여부</span></li>
+<li><strong>API9:2023</strong> Improper Inventory Management<br>다루는 유형: <a href="#T19">T19</a><br><span class="note">다루지 않는 범위: 저장소 밖의 호스트와 배포돼 남은 옛 서버, 공개 문서 목록의 관리</span></li>
+<li><strong>API10:2023</strong> Unsafe Consumption of APIs<br>다루는 유형: <a href="#T20">T20</a><br><span class="note">다루지 않는 범위: 외부 서비스 자체의 보안 수준</span></li>
+</ul>
+<!-- /gen:coverage -->
+  </details>
 </section>
 
 <section class="block" id="install" aria-labelledby="h-install">
@@ -657,7 +909,7 @@ claude plugin update sr-shield@sr-shield</code></pre>
 </main>
 
 <footer>
-  <p>sr-shield <!-- gen:version -->v0.5.1<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
+  <p>sr-shield <!-- gen:version -->v0.6.0<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
   <p>이 페이지는 방문 추적 코드와 외부 글꼴, 외부 스크립트를 쓰지 않습니다.</p>
 </footer>
 
@@ -678,6 +930,15 @@ claude plugin update sr-shield@sr-shield</code></pre>
     b.addEventListener('click', function () {
       groups.forEach(function (g) { g.hidden = b.dataset.filter !== '' && g.dataset.group !== b.dataset.filter; });
       filters.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+
+  document.querySelectorAll('#coverage a').forEach(function (a) {
+    a.addEventListener('click', function () {
+      var target = document.querySelector(a.getAttribute('href'));
+      var all = document.querySelector('[data-filter=""]');
+      if (all) all.click();
+      if (target) target.open = true;
     });
   });
 

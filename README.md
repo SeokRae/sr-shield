@@ -6,7 +6,7 @@ A Claude Code security plugin built on attack types from public standards. It wo
 
 ## Status
 
-v0.7.0 ships the shared threat catalog (21 attack types, a map to standard IDs, and [what each of the 20 standard items covers](skills/threat-catalog/references/coverage.md), in Korean), the `defend` development skill and the `scenario` verdict skill. `scenario` can trace types in parallel and independently challenge `뚫림` candidates, only when you ask for it. It does not yet map a whole repository.
+v0.8.0 ships the shared threat catalog (21 attack types, a map to standard IDs, and [what each of the 20 standard items covers](skills/threat-catalog/references/coverage.md), in Korean), the `defend` development skill and the `scenario` verdict skill. `scenario` can trace types in parallel and independently challenge `뚫림` candidates, only when you ask for it. It does not yet map a whole repository.
 
 ## Skills
 
@@ -45,6 +45,8 @@ The model can also call it when you ask whether existing code can be attacked. A
 
 - Needs `python3` and permission to run shell commands. A script builds both reports from `verdicts.jsonl`.
 - `.sr-shield/.gitignore` keeps results out of git. If the target is not a git repository, `.sr-shield/` is already tracked, or the check fails, results go to `~/.local/state/sr-shield/runs/`.
+- **Ordered by impact:** each `뚫림` (vulnerable) path gets an impact (`높음` high, `정하지 못함` undetermined, `중간` medium, `낮음` low) with a one-line reason. The report and the final reply list the largest first. The report folds the low ones and shows their count. Impact is the model's judgment and can be wrong; no CVSS-like score is made up.
+- **Grouped by cause:** findings that one code change removes show as one item. Every path keeps its location and evidence in the verdict file and the report. No finding is dropped and no verdict is changed.
 - A report lists where the code is vulnerable. Share it with care.
 - By default one session traces the types one by one. It starts no agents and asks nothing about how to run. There is **no independent review** of its verdicts.
 - Example: [an HTML report from a real run](https://seokrae.github.io/sr-shield/example-report.html)

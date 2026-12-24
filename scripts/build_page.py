@@ -73,10 +73,17 @@ def render_types():
     grouped = [i for _, _, ids in GROUPS for i in ids]
     if sorted(grouped) != sorted(types):
         raise ValueError(f"build_page.py의 GROUPS와 유형 파일이 다릅니다: {sorted(set(grouped) ^ set(types))}")
-    out = []
+    out = ['<div class="controls filter" role="group" aria-label="묶음 고르기">']
+    out.append(f'<button type="button" data-filter="" aria-pressed="true">전체 <span>{len(types)}</span></button>')
+    out += [
+        f'<button type="button" data-filter="{group}" aria-pressed="false">{group} <span>{len(ids)}</span></button>'
+        for group, _, ids in GROUPS
+    ]
+    out.append("</div>")
     for group, question, ids in GROUPS:
-        out.append(f'<section class="group" aria-labelledby="g-{group}">')
+        out.append(f'<section class="group" data-group="{group}" aria-labelledby="g-{group}">')
         out.append(f'<h3 id="g-{group}">{group} <span>{question}</span></h3>')
+        out.append('<div class="cards">')
         for type_id in ids:
             t = types[type_id]
             out.append(f'<details class="type" id="{type_id}">')
@@ -94,7 +101,7 @@ def render_types():
                 tail = f" {inline(name)}" if name else ""
                 out.append(f'<li><a href="{html.escape(url)}">{inline(label)}</a>{tail}</li>')
             out.append("</ul></div></details>")
-        out.append("</section>")
+        out.append("</div></section>")
     return "\n".join(out)
 
 

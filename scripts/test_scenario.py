@@ -179,6 +179,84 @@ class ScenarioScripts(unittest.TestCase):
         self.assertNotIn("비밀값", self.cite(run_dir, "join.js:3", 'db.run(sql, (f"%{keyword}%",))', 1))
         self.assertIn("비밀값", self.cite(run_dir, "join.js:2", "`${user}:fake-fixed-part-0000`", 1))
 
+    def add(self, name, text):
+        (self.root / name).write_text(text, encoding="utf-8")
+
+    def test_unquoted_and_spaced_secrets_are_cited_by_name_only(self):
+        value = "Zx9-qLm42-tRv77"
+        phrase = f"four words {value}"
+        cases = (
+            (".env", f"DB_PASSWORD={value}", "DB_PASSWORD=", value),
+            ("app.yml", f"  password: {value}  # db", "password:", value),
+            ("short.yaml", f"  pwd: {value}", "pwd:", value),
+            ("app.properties", f"db.password={value}", "db.password=", value),
+            ("prod.env", f"DB_PASSWORD_PROD={value}", "DB_PASSWORD_PROD=", value),
+            ("run.sh", f"export API_TOKEN={value}", "export API_TOKEN=", value),
+            ("Dockerfile", f"ENV API_KEY {value}", "ENV API_KEY", value),
+            ("compose.yml", f"  - SECRET_KEY={value}", "- SECRET_KEY=", value),
+            ("spaced.py", f'PASSPHRASE = "{phrase}"', "PASSPHRASE =", phrase),
+            ("spaced.yml", f"password: {phrase}", "password:", phrase),
+            ("quoted.env", f'DB_PASS="{phrase}"', "DB_PASS=", phrase),
+        )
+        for name, line, *_ in cases:
+            self.add(name, line + "\n")
+        run_dir = self.finished()
+        for name, line, prefix, secret in cases:
+            with self.subTest(name):
+                at, line = f"{name}:1", line.strip()
+                self.report(run_dir, at, prefix)
+                for quote in (line, line[: line.index(secret) + 6]):
+                    out = self.cite(run_dir, at, quote, 1)
+                    self.assertIn("비밀값", out)
+                    self.assertNotIn(secret[:6], out)
+
+    def report(self, run_dir, location, quote):
+        self.write(run_dir, self.rows(locations=[location], path=[{"at": location, "note": "n"}],
+                                      evidence={location: quote}))
+        self.script("runs.py", "finish", str(run_dir))
+        return True
+
+    def test_unquoted_secret_in_any_field_fails(self):
+        value = 'Zx9-qLm42\\tRv77'
+        self.add(".env", f"DB_PASSWORD={value}\n")
+        run_dir = self.finished()
+        at = ".env:1"
+        base = {"locations": [at], "path": [{"at": at, "note": "n"}], "evidence": {at: "DB_PASSWORD="}}
+        leak = f"값 {value}"
+        for change in ({"title": leak}, {"note": leak}, {"fix": leak}, {"test": leak},
+                       {"path": [{"at": at, "note": leak}]}):
+            with self.subTest(change):
+                self.write(run_dir, self.rows(**{**base, **change}))
+                out = self.script("check_report.py", str(run_dir), code=1)
+                self.assertIn("비밀값", out)
+                self.assertNotIn("Zx9", out)
+
+    def test_code_and_placeholders_are_not_secrets(self):
+        cases = {
+            "code.py": [
+                "token = request.headers.get(name)", "password = hash_password(raw_password)",
+                "api_key: Optional[str] = None", 'secret = os.environ["APP_SECRET"]', 'password = ""',
+                'password = "<your-password>"', 'raise AuthError("invalid token signature")',
+                'TOKEN_EXPIRED = "token has expired now"', "cache_key = user.id",
+                'LABELS = {"password": "Enter your password"}', 'MESSAGES = {"token": "다시 로그인하세요"}',
+            ],
+            "code.ts": ["password: string;", "const token = await issueToken(user);"],
+            "conf.yml": [
+                "password: ${DB_PASSWORD}", "token: ${{ secrets.DEPLOY_TOKEN }}", "password: <change this>",
+                "id-token: write", "secret_key: changeme", "client_secret:", "token_url: https://example.invalid/t",
+                "password_min_length: 12",
+            ],
+            "env.sh": ['API_TOKEN="$(cat token.txt)"', "export PASSWORD=$1"],
+        }
+        for name, lines in cases.items():
+            self.add(name, "\n".join(lines) + "\n")
+        run_dir = self.finished()
+        for name, lines in cases.items():
+            for number, line in enumerate(lines, 1):
+                with self.subTest(line):
+                    at = f"{name}:{number}"
+                    self.report(run_dir, at, line)
+
     def test_secret_fails_without_printing_it(self):
         run_dir = self.finished()
         marker = "AKIA" + "A" * 16

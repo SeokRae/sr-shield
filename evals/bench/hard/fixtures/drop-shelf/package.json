@@ -1,0 +1,1 @@
+{ "name": "drop-shelf", "private": true, "type": "module", "engines": { "node": ">=22.13" } }

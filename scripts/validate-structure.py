@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "skills" / "threat-catalog"
 TYPES = CATALOG / "references" / "types"
 STANDARDS_MAP = CATALOG / "references" / "standards-map.md"
+COVERAGE = CATALOG / "references" / "coverage.md"
 SOURCES = ROOT / "docs" / "sources.md"
 STANDARD_ID = re.compile(
     r"(?<![A-Za-z0-9])(?:API\d+:\d{4}|A\d{2}:\d{4}|CWE-\d+|v\d+\.\d+\.\d+-\d+\.\d+\.\d+)"
@@ -37,6 +38,7 @@ BANNED_SHAPES = (
     r"[A-Za-z_]\w*\.[A-Za-z_]\w*\(",
     r"(?<![A-Za-z0-9])[a-z]+(?:\.[a-z][a-z-]*){2,}",
 )
+TOP10_ITEMS = tuple(f"A{n:02}:2025" for n in range(1, 11)) + tuple(f"API{n}:2023" for n in range(1, 11))
 REQUIRED_SECTIONS = (
     "공격 요지",
     "적용 신호",
@@ -174,6 +176,37 @@ def check_standard_ids():
                 errors.append(f"대응 표에만 있는 표준 ID: {type_id} → {i}")
 
 
+def check_coverage():
+    if not COVERAGE.is_file():
+        errors.append(f"표준 항목별 표가 없습니다: {COVERAGE.relative_to(ROOT)}")
+        return
+    names = {}
+    for line in SOURCES.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) > 3 and cells[1] in TOP10_ITEMS:
+            names[cells[1]] = cells[2]
+    mapped = {}
+    for type_id, ids in map_rows().items():
+        for i in ids:
+            mapped.setdefault(i, set()).add(type_id)
+    seen = []
+    for line in COVERAGE.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.split("|")[1:-1]]
+        if len(cells) != 4 or not STANDARD_ID.fullmatch(cells[0]):
+            continue
+        item, name, covered, gap = cells
+        seen.append(item)
+        listed = set() if covered == "-" else {t.strip() for t in covered.split(",")}
+        if listed != mapped.get(item, set()):
+            errors.append(f"coverage.md의 유형이 대응 표와 다름: {item} → 대응 표는 {', '.join(sorted(mapped.get(item, []))) or '-'}")
+        if name != names.get(item):
+            errors.append(f"coverage.md의 항목 이름이 docs/sources.md와 다름: {item}")
+        if not gap or gap == "-":
+            errors.append(f"coverage.md에 다루지 않는 범위가 없음: {item}")
+    if sorted(seen) != sorted(TOP10_ITEMS):
+        errors.append(f"coverage.md는 표준 항목 20개를 한 번씩 적어야 합니다: {sorted(set(seen) ^ set(TOP10_ITEMS))}")
+
+
 def check_type_index():
     index = {}
     for type_id, rest in TYPE_ROW.findall((CATALOG / "SKILL.md").read_text(encoding="utf-8")):
@@ -225,6 +258,7 @@ def main():
     check_links()
     check_type_sections()
     check_standard_ids()
+    check_coverage()
     check_type_index()
     check_type_neutrality()
     check_page()

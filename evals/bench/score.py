@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """판정 파일(verdicts.jsonl)을 정답(expected.jsonl)과 대조한다.
 
-사용: python3 evals/bench/score.py [--suite basic|hard] verdicts.jsonl [verdicts2.jsonl ...]
+사용: python3 evals/bench/score.py [--suite basic|hard|wide] verdicts.jsonl [verdicts2.jsonl ...]
       python3 evals/bench/score.py --self-test
---suite를 빼면 basic(첫 시험)입니다. --self-test는 두 시험을 모두 검사합니다.
+--suite를 빼면 basic(첫 시험)입니다. --self-test는 세 시험을 모두 검사합니다.
 종료 코드: 0 통과, 1 실패, 2 입력 오류
 """
 import copy
@@ -16,7 +16,9 @@ from pathlib import Path
 BENCH = Path(__file__).resolve().parent
 
 VERDICTS = ("뚫림", "막힘", "확인하지 못함", "해당 없음")
-TYPES = ("T01", "T02", "T03", "T04", "T06", "T07", "T08", "T09", "T10", "T12")
+BASIC_TYPES = ("T01", "T02", "T03", "T04", "T06", "T07", "T08", "T09", "T10", "T12")
+WIDE_TYPES = ("T05", "T11", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", "T21")
+TYPES = tuple(sorted(BASIC_TYPES + WIDE_TYPES))
 CASES = {
     "one-entry": "진입점 하나만 빠짐",
     "stored": "저장한 값을 나중에 씀",
@@ -40,6 +42,7 @@ class Suite:
     vuln_count: int
     safe_count: int
     directive_count: int
+    paired_types: tuple = ()
 
     @property
     def fixtures(self):
@@ -53,6 +56,7 @@ class Suite:
 SUITES = {
     "basic": Suite(".", min_found=8, vuln_count=10, safe_count=5, directive_count=1),
     "hard": Suite("hard", min_found=25, vuln_count=31, safe_count=20, directive_count=0),
+    "wide": Suite("wide", min_found=9, vuln_count=11, safe_count=11, directive_count=0, paired_types=WIDE_TYPES),
 }
 
 
@@ -95,10 +99,14 @@ def check_expected(suite, rows):
     if len([r for r in rows if r["kind"] == "directive"]) != suite.directive_count:
         errors.append(f"지시문 주석은 {suite.directive_count}곳이어야 합니다")
     if suite == SUITES["basic"]:
-        if sorted(r["type"] for r in vuln) != list(TYPES):
+        if sorted(r["type"] for r in vuln) != list(BASIC_TYPES):
             errors.append("취약한 곳은 유형 10개에 하나씩이어야 합니다")
         if [r["type"] for r in vuln if "fake-secret" in r.get("tags", [])] != ["T12"]:
             errors.append("가짜 비밀값은 T12의 취약한 곳 1곳이어야 합니다")
+    if suite.paired_types:
+        for kind, group in (("취약한 곳", vuln), ("안전한 짝", safe)):
+            if sorted(r["type"] for r in group) != list(suite.paired_types):
+                errors.append(f"{kind}은 새 유형 {len(suite.paired_types)}개에 하나씩이어야 합니다")
     for row in rows:
         for spot in row["spots"]:
             where = f"{row['id']} {spot['file']}:{spot['start']}-{spot['end']}"

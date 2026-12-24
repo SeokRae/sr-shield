@@ -40,11 +40,12 @@ evals/
 
 - 개념만 적습니다. 특정 언어나 프레임워크의 API 이름과 설정 키는 적지 않습니다.
 - 필수 절: 공격 요지, 적용 신호, 진입점, 피해 지점, 추적 질문, 막힘으로 인정하는 근거, 흔한 오판, 방어 요건, 방어 테스트 형태
-- 새 유형은 `SKILL.md`의 유형 색인 표에도 추가합니다.
+- 새 유형은 `SKILL.md`의 유형 색인 표, `references/standards-map.md`, `references/coverage.md`에도 추가합니다.
+- 다른 유형과 겹치는 곳의 경계는 두 파일의 공격 요지에 적습니다. 값의 흐름이 아닌 것을 보는 유형은 진입점 절에 뚫림 조건을 적습니다.
 
 ## 소개 페이지
 
-- `docs/index.html`의 `<!-- gen:이름 -->` 구역은 손으로 고치지 않습니다. 유형 카드는 유형 파일과 유형 색인, 판정 설명은 `threat-catalog/SKILL.md`, 버전은 `plugin.json`에서 만듭니다.
+- `docs/index.html`의 `<!-- gen:이름 -->` 구역은 손으로 고치지 않습니다. 유형 카드는 유형 파일과 유형 색인, 판정 설명은 `threat-catalog/SKILL.md`, 표준 항목별 표는 `references/coverage.md`, 버전은 `plugin.json`에서 만듭니다.
 - 원본이나 버전을 바꾸면 `python3 scripts/build_page.py`를 실행해 함께 커밋합니다. 어긋나면 `validate-structure.py`가 실패합니다.
 - 새 유형은 `build_page.py`의 `GROUPS`에도 추가합니다.
 - 생성 구역 밖의 글(공격 경로 그림, 개발 순서 예시, 설치 명령)은 스킬의 동작이 바뀌면 손으로 고칩니다.

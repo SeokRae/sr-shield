@@ -6,7 +6,7 @@ A Claude Code security plugin built on attack types from public standards. It wo
 
 ## Status
 
-v0.5.1 ships the shared threat catalog (ten attack types and a map to standard IDs), the `defend` development skill and the `scenario` verdict skill. It does not yet map a whole repository and audit it in parallel.
+v0.6.0 ships the shared threat catalog (21 attack types, a map to standard IDs, and [what each of the 20 standard items covers](skills/threat-catalog/references/coverage.md), in Korean), the `defend` development skill and the `scenario` verdict skill. It does not yet map a whole repository and audit it in parallel.
 
 ## Skills
 
@@ -14,7 +14,7 @@ v0.5.1 ships the shared threat catalog (ten attack types and a map to standard I
 |---|---|
 | `defend` | While you build or fix a feature: picks the matching attack types and lists defense requirements, asks before building a new feature, writes rejection tests first, implements, then gives a verdict on the changed paths |
 | `scenario` | Traces existing code per attack type from entry point to impact, gives a verdict per path, and writes `verdicts.jsonl`, `report.md` and `report.html` under `.sr-shield/runs/{time}/`. It does not edit the target code |
-| `threat-catalog` | Attack type index (T01 object level authorization, T02 function level authorization, T03 excessive data exposure and mass assignment, T04 authentication bypass and token forgery, T06 SQL and NoSQL injection, T07 command and template injection, T08 XSS, T09 SSRF, T10 path traversal and file upload, T12 hardcoded secrets and weak cryptography) and the four verdict definitions |
+| `threat-catalog` | Attack type index (T01 object level authorization, T02 function level authorization, T03 excessive data exposure and mass assignment, T04 authentication bypass and token forgery, T05 credential stuffing and session fixation, T06 SQL and NoSQL injection, T07 command and template injection, T08 XSS, T09 SSRF, T10 path traversal and file upload, T11 insecure deserialization and XXE, T12 hardcoded secrets and weak cryptography, T13 misconfiguration and exposure, T14 supply chain, T15 CSRF, T16 resource exhaustion and business flow abuse, T17 mishandled exceptions, T18 missing logs and log injection, T19 forgotten APIs, T20 unsafe consumption of external APIs, T21 duplicate processing by concurrent requests) and the four verdict definitions |
 
 ## Turning on `defend`
 

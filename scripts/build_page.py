@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""docs/index.html의 생성 구역을 유형 문서, 판정 표, plugin.json 버전으로 채운다.
+"""docs/index.html의 생성 구역을 유형 문서, 판정 표, 표준 항목별 표, plugin.json 버전으로 채운다.
 
 사용: python3 scripts/build_page.py
 """
@@ -16,9 +16,10 @@ TYPES = CATALOG / "references" / "types"
 
 GROUPS = (
     ("권한", "로그인한 사람이 해도 되는 일인가", ("T01", "T02", "T03")),
-    ("인증", "요청한 사람이 정말 그 사람인가", ("T04",)),
-    ("입력", "밖에서 온 값이 명령, 화면, 주소, 경로가 되는가", ("T06", "T07", "T08", "T09", "T10")),
-    ("비밀", "비밀값과 암호를 안전하게 다루는가", ("T12",)),
+    ("인증", "요청한 사람이 정말 그 사람인가", ("T04", "T05")),
+    ("입력", "밖에서 온 값과 요청이 명령, 화면, 주소, 경로, 동작이 되는가", ("T06", "T07", "T08", "T09", "T10", "T11", "T15", "T20")),
+    ("비밀과 설정", "비밀값, 설정, 가져온 코드, 남은 처리부를 안전하게 다루는가", ("T12", "T13", "T14", "T19")),
+    ("운영", "많이, 동시에, 실패할 때도 규칙이 지켜지고 흔적이 남는가", ("T16", "T17", "T18", "T21")),
 )
 MARK = re.compile(r"(<!-- gen:([a-z]+) -->)(.*?)(<!-- /gen:\2 -->)", re.S)
 LINK = re.compile(r"\[([^\]]+)\]\((https://[^)\s]+)\)")
@@ -80,9 +81,9 @@ def render_types():
         for group, _, ids in GROUPS
     ]
     out.append("</div>")
-    for group, question, ids in GROUPS:
-        out.append(f'<section class="group" data-group="{group}" aria-labelledby="g-{group}">')
-        out.append(f'<h3 id="g-{group}">{group} <span>{question}</span></h3>')
+    for number, (group, question, ids) in enumerate(GROUPS, 1):
+        out.append(f'<section class="group" data-group="{group}" aria-labelledby="g-{number}">')
+        out.append(f'<h3 id="g-{number}">{group} <span>{question}</span></h3>')
         out.append('<div class="cards">')
         for type_id in ids:
             t = types[type_id]
@@ -120,6 +121,25 @@ def render_verdicts():
     return "\n".join(out)
 
 
+def render_coverage():
+    text = (CATALOG / "references" / "coverage.md").read_text(encoding="utf-8")
+    rows = list(table_rows(text, r"A(?:PI)?\d+:\d{4}"))
+    if not rows:
+        raise ValueError("coverage.md에 표준 항목이 없습니다")
+    out = []
+    for title, is_api in (("OWASP Top 10 2025", False), ("API Security Top 10 2023", True)):
+        out.append(f"<h3>{title}</h3>")
+        out.append('<ul class="rows">')
+        for item, name, covered, gap in (r for r in rows if r[0].startswith("API") == is_api):
+            links = " ".join(f'<a href="#{t}">{t}</a>' for t in covered.split(", ") if t != "-") or "없음"
+            out.append(
+                f"<li><strong>{item}</strong> {inline(name)}<br>다루는 유형: {links}"
+                f'<br><span class="note">다루지 않는 범위: {inline(gap)}</span></li>'
+            )
+        out.append("</ul>")
+    return "\n".join(out)
+
+
 def plugin_version():
     return json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
 
@@ -130,6 +150,7 @@ def regions():
         "count": str(len(list(TYPES.glob("*.md")))),
         "types": "\n" + render_types() + "\n",
         "verdicts": "\n" + render_verdicts() + "\n",
+        "coverage": "\n" + render_coverage() + "\n",
     }
 
 
@@ -140,7 +161,7 @@ def check(page):
     for match in MARK.finditer(page):
         found.setdefault(match.group(2), []).append(match.group(3))
     errors = []
-    labels = {"version": "버전이", "count": "유형 수가", "types": "유형 카드가", "verdicts": "판정 설명이"}
+    labels = {"version": "버전이", "count": "유형 수가", "types": "유형 카드가", "verdicts": "판정 설명이", "coverage": "표준 항목별 표가"}
     for name, expected in content.items():
         if name not in found:
             errors.append(f"docs/index.html에 생성 구역이 없습니다: gen:{name}")

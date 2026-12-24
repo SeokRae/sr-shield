@@ -1,10 +1,10 @@
 # T04 인증 우회와 토큰 위조
 
-표준: [API2:2023](https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/) Broken Authentication, [A07:2025](https://top10.owasp.org/2025/A07_2025-Authentication_Failures/) Authentication Failures, [CWE-306](https://cwe.mitre.org/data/definitions/306.html), [CWE-347](https://cwe.mitre.org/data/definitions/347.html), ASVS [v5.0.0-7.2.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md), [v5.0.0-7.4.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md), [v5.0.0-9.1.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.1.2](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.1.3](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.2.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.2.3](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md)
+표준: [API2:2023](https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/) Broken Authentication, [A07:2025](https://top10.owasp.org/2025/A07_2025-Authentication_Failures/) Authentication Failures, [CWE-306](https://cwe.mitre.org/data/definitions/306.html), [CWE-347](https://cwe.mitre.org/data/definitions/347.html), [CWE-348](https://cwe.mitre.org/data/definitions/348.html), ASVS [v5.0.0-4.1.3](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x13-V4-API-and-Web-Service.md), [v5.0.0-7.2.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md), [v5.0.0-7.4.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x16-V7-Session-Management.md), [v5.0.0-9.1.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.1.2](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.1.3](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.2.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-9.2.3](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md), [v5.0.0-15.3.4](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x24-V15-Secure-Coding-and-Architecture.md)
 
 ## 공격 요지
 
-공격자가 자격증명 없이, 또는 직접 만든 증표로 인증된 사용자가 됩니다. 인증 확인이 빠진 경로를 부르거나, 서명과 만료를 확인하지 않는 토큰을 고쳐 보냅니다. 서명 키나 비밀번호가 코드에 있는 문제는 T12에서 봅니다. 자격증명 대입과 세션 고정은 이 유형에서 다루지 않습니다.
+공격자가 자격증명 없이, 또는 직접 만든 증표로 인증된 사용자가 됩니다. 인증 확인이 빠진 경로를 부르거나, 서명과 만료를 확인하지 않는 토큰을 고쳐 보냅니다. 서명 키나 비밀번호가 코드에 있는 문제는 T12에서 봅니다. 자격증명 대입과 세션 고정은 T05에서 봅니다. 앞단이 붙인다고 가정한 헤더를 요청자가 직접 보내 원 IP나 신원을 속이는 것은 이 유형에서 봅니다.
 
 ## 적용 신호
 
@@ -37,6 +37,7 @@
 6. 로그아웃, 비밀번호 변경, 계정 정지 뒤에 이전 증표를 거부하는가?
 7. 검증이 실패하거나 예외가 나면 요청을 거부하는가, 통과시키는가?
 8. 콜백은 보낸 쪽을 서명이나 비밀값으로 확인하는가?
+9. 사용자 식별자, 역할, 원 IP를 헤더에서 읽는가? 그 헤더를 앞단이 지우고 다시 쓴다는 근거가 있는가?
 
 ## 막힘으로 인정하는 근거
 
@@ -51,6 +52,7 @@
 - 토큰이 있는지만 보는 코드를 검증으로 센다.
 - 앞단의 장비나 중계 서버가 인증한다는 설명을 근거 없이 받아들인다. 확인하지 못함입니다.
 - 요청 헤더의 사용자 식별자를 신원으로 믿는 코드를 지나친다.
+- 전달 헤더에서 읽은 원 IP를 내부 요청 판별이나 제한의 근거로 쓰는 코드를 지나친다.
 - 시험용 인증 우회 분기가 운영에서 꺼지는지 확인하지 않는다.
 - 공개하도록 설계한 경로를 뚫림으로 판정한다.
 
@@ -61,6 +63,7 @@
 - 허용하는 서명 방식과 키 출처를 서버 설정에 고정한다.
 - 로그아웃과 계정 변경 뒤에는 이전 세션과 토큰을 쓸 수 없게 한다.
 - 검증 중 오류는 거부로 처리한다.
+- 요청자가 보낼 수 있는 헤더를 신원이나 원 IP의 근거로 쓰지 않는다. 앞단이 붙이는 헤더는 앞단이 요청자의 값을 지운다.
 
 ## 방어 테스트 형태
 

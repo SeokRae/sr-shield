@@ -1,0 +1,5 @@
+[
+  { "id": 1, "title": "목공 기초", "capacity": 8, "firstDay": "2027-01-09" },
+  { "id": 2, "title": "도자기 물레", "capacity": 6, "firstDay": "2027-01-12" },
+  { "id": 3, "title": "자전거 정비", "capacity": 10, "firstDay": "2027-01-16" }
+]

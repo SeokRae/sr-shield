@@ -171,6 +171,13 @@ class ScenarioScripts(unittest.TestCase):
             self.assertIn("비밀값", out)
             self.assertNotIn(FAKE_SECRET[:10], out)
 
+    def test_joined_variables_are_not_a_secret(self):
+        (self.root / "join.js").write_text(
+            "const key = `${folder.id}/${title}`;\nconst token = `${user}:fake-fixed-part-0000`;\n", encoding="utf-8")
+        run_dir = self.finished()
+        self.assertNotIn("비밀값", self.cite(run_dir, "join.js:1", "const key = `${folder.id}/${title}`", 1))
+        self.assertIn("비밀값", self.cite(run_dir, "join.js:2", "`${user}:fake-fixed-part-0000`", 1))
+
     def test_secret_fails_without_printing_it(self):
         run_dir = self.finished()
         marker = "AKIA" + "A" * 16

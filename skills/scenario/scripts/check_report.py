@@ -20,6 +20,7 @@ MIN_LETTERS = 3
 MIN_QUOTE = 8
 MIN_WHOLE_LINE = 5
 SECRET_OVERLAP = 4
+MIN_SECRET_LITERAL = 8
 OUTPUTS = ("run.json", "verdicts.jsonl", "report.md", "report.html")
 PRIVATE_KEY = "개인 키"
 SECRET_FORMATS = (
@@ -44,6 +45,15 @@ NOT_SECRET = re.compile(
     r"[A-Za-z]+|[A-Z0-9_]+|[a-z]+(?:_[a-z]+)+|[Xx]-[A-Za-z-]+|/.*|[a-z]+/[a-z0-9.+-]+"
     r"|(?i:.*(?:sha-?\d|md5|hmac|aes|rsa|pbkdf|utf-?8).*)"
 )
+INTERPOLATION = re.compile(r"\$\{[^{}]*\}")
+
+
+def secret_like(value):
+    """변수를 이어 붙인 글은, 고정된 부분이 짧으면 비밀값으로 보지 않는다."""
+    if NOT_SECRET.fullmatch(value):
+        return False
+    fixed = INTERPOLATION.sub("", value)
+    return fixed == value or len(fixed) >= MIN_SECRET_LITERAL
 
 
 def read_rows(run_dir):
@@ -102,7 +112,7 @@ def secret_spans(line):
     if SECRET_NAME.search(line):
         for match in LITERAL.finditer(line):
             group = match.lastindex
-            if not NOT_SECRET.fullmatch(match[group]):
+            if secret_like(match[group]):
                 yield match.span(group)
     for kind, pattern in SECRET_FORMATS:
         if kind == PRIVATE_KEY:
@@ -226,7 +236,7 @@ def check_secrets(run_dir, cited):
                 continue
             for groups in LITERAL.findall(text):
                 value = "".join(groups)
-                if not NOT_SECRET.fullmatch(value):
+                if secret_like(value):
                     literals.setdefault(value, f"{path.name}:{number}")
     for name in OUTPUTS:
         path = Path(run_dir) / name

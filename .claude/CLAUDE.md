@@ -14,6 +14,11 @@ docs/sources.md                         # 표준 ID, 확인한 주소, 확인일
 skills/threat-catalog/
   SKILL.md                              # 유형 색인, 판정 정의
   references/types/T{NN}-{name}.md      # 유형 파일
+skills/defend/SKILL.md                  # 개발 도움 스킬
+evals/
+  README.md                             # 평가 실행 방법과 측정 기록
+  fixtures/                             # 평가와 시험 실행에 쓰는 작은 앱
+  plugin/                               # claude plugin eval 케이스
 ```
 
 ## 저장소 규칙
@@ -54,6 +59,8 @@ python3 scripts/validate-structure.py
 claude plugin validate --strict .
 claude --plugin-dir .   # 스킬 목록에 sr-shield 스킬이 나오는지 확인
 ```
+
+스킬의 `description`이나 본문을 고친 PR은 `evals/README.md`의 명령으로 평가 케이스도 돌립니다. 모델 비용이 들어 CI에는 넣지 않습니다.
 
 PR의 CI(`validate.yml`)가 통과해야 합니다.
 

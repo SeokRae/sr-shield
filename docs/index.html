@@ -180,7 +180,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
       <pre><code id="cmd">claude plugin marketplace add <span class="nb">SeokRae/sr-shield</span>
 claude plugin install <span class="nb">sr-shield@sr-shield</span></code></pre>
     </div>
-    <p class="note">있는 코드는 <code>scenario</code>가 판정해 리포트를 남기고, 만드는 코드는 <code>defend</code>가 바꾼 경로를 판정합니다. 저장소 전체 지도를 만들어 병렬로 점검하는 <code>assess</code>는 <strong>준비 중</strong>입니다.</p>
+    <p class="note">있는 코드는 <code>scenario</code>가 판정해 리포트를 남기고, 만드는 코드는 <code>defend</code>가 바꾼 경로를 판정합니다. 저장소 전체 지도를 만들어 점검하는 <code>assess</code>는 <strong>준비 중</strong>입니다.</p>
   </div>
   <figure class="map">
     <ol aria-label="공격, 방어, 데이터의 관계">
@@ -358,24 +358,29 @@ OK</code></pre>
 
 <section class="block" id="scenario" aria-labelledby="h-scenario">
   <h2 id="h-scenario">3. 있는 코드를 판정합니다</h2>
-  <p><code>scenario</code>는 유형을 하나씩 골라 진입점에서 피해 지점까지 추적하고, 결과를 HTML과 마크다운 리포트로 남깁니다. 대상 코드는 고치지 않아요.</p>
+  <p><code>scenario</code>는 공격 유형마다 진입점에서 피해 지점까지 추적하고, 결과를 HTML과 마크다운 리포트로 남깁니다. 대상 코드는 고치지 않아요.</p>
   <pre><code>/sr-shield:scenario</code></pre>
   <ol class="story">
     <li>
       <h3>1. 추적</h3>
-      <p>유형마다 적용 신호를 찾고, 진입점을 모두 센 뒤 경로를 따라갑니다. 유형이나 폴더를 좁혀 부를 수 있어요.</p>
+      <p>유형마다 적용 신호를 찾고, 진입점을 모두 센 뒤 경로를 따라갑니다. 유형이 6개 이상이면 읽기 전용 에이전트 최대 4개가 묶음을 나눠 맡습니다. 시작하기 전에 에이전트 수를 보여 주고 한 번 확인받아요. 에이전트가 답하지 않은 유형은 <code>확인하지 못함</code>으로 남습니다.</p>
     </li>
     <li>
-      <h3>2. 판정과 근거</h3>
+      <h3>2. 뚫림 후보 반박</h3>
+      <p>다른 읽기 전용 에이전트가 후보의 위치, 유형, 주장만 받아 틀렸다는 근거를 찾습니다. <strong>반박함</strong>에는 막는 코드의 <code>파일:줄</code>이 있어야 하고, 반박한 주장은 리포트에 근거와 함께 남습니다. <strong>반박하지 못함</strong>과 <strong>판단할 수 없음</strong>은 뚫림으로 남습니다.</p>
+    </li>
+    <li>
+      <h3>3. 판정과 근거</h3>
       <p>경로마다 판정과 <code>파일:줄</code>을 <code>verdicts.jsonl</code>에 적습니다. 뚫림에는 공격 경로, 수정안, 방어 테스트 제안을 더합니다. 근거로 적은 줄의 코드 일부가 실제 그 줄에 있는지는 스크립트가 확인합니다.</p>
     </li>
     <li>
-      <h3>3. 검사와 리포트</h3>
+      <h3>4. 검사와 리포트</h3>
       <p>스크립트가 근거 줄이 실제로 있는지, 비밀값 형식이 섞이지 않았는지 검사하고 리포트를 만듭니다. 결과 폴더는 git에서 빠집니다.</p>
     </li>
   </ol>
   <p><a href="example-report.html"><strong>실제 HTML 리포트 예시 열기</strong></a></p>
-  <p class="note">예시는 일부러 결함을 넣은 작은 시험용 앱(<code>ticket-desk</code>)을 모델 sonnet, 헤드리스 1회로 판정한 결과입니다. 스크립트가 만든 파일을 그대로 실었습니다. 판정은 추적한 세션이 스스로 한 것이라 <strong>독립 검증이 없습니다</strong>.</p>
+  <p class="note">예시는 일부러 결함을 넣은 작은 시험용 앱(<code>ticket-desk</code>)을 모델 sonnet, 헤드리스 1회로 판정한 결과입니다. 스크립트가 만든 파일을 그대로 실었습니다. 뚫림 후보는 검증 에이전트가 한 번 더 확인했습니다. 막힘 판정은 검증하지 않습니다.</p>
+  <p class="note">병렬 추적과 검증은 비용이 더 듭니다. 가장 큰 시험 앱 묶음을 1회 쟀을 때 5.72달러, 14분 28초였고, 이전 버전은 1.19~1.92달러였습니다. 그 1회에서 검증이 지운 지적은 0건입니다. 한 번 잰 값이라 효과는 아직 확인하지 못했어요.</p>
 </section>
 
 <section class="block" id="types" aria-labelledby="h-types">
@@ -903,7 +908,7 @@ claude plugin update sr-shield@sr-shield</code></pre>
   </details>
 
   <h3>아직 없는 기능</h3>
-  <p class="soon"><strong><code>assess</code></strong> <span class="tag">준비 중</span><br>저장소 전체 지도를 만들어 병렬로 점검하고 독립 검증을 거치는 기능</p>
+  <p class="soon"><strong><code>assess</code></strong> <span class="tag">준비 중</span><br>저장소 전체 지도를 만들어 점검하는 기능</p>
 </section>
 
 </main>

@@ -6,7 +6,7 @@ A Claude Code security plugin built on attack types from public standards. It wo
 
 ## Status
 
-v0.6.0 ships the shared threat catalog (21 attack types, a map to standard IDs, and [what each of the 20 standard items covers](skills/threat-catalog/references/coverage.md), in Korean), the `defend` development skill and the `scenario` verdict skill. It does not yet map a whole repository and audit it in parallel.
+v0.7.0 ships the shared threat catalog (21 attack types, a map to standard IDs, and [what each of the 20 standard items covers](skills/threat-catalog/references/coverage.md), in Korean), the `defend` development skill and the `scenario` verdict skill. `scenario` can trace types in parallel and independently challenge `뚫림` candidates. It does not yet map a whole repository.
 
 ## Skills
 
@@ -46,7 +46,9 @@ The model can also call it when you ask whether existing code can be attacked. A
 - Needs `python3` and permission to run shell commands. A script builds both reports from `verdicts.jsonl`.
 - `.sr-shield/.gitignore` keeps results out of git. If the target is not a git repository, `.sr-shield/` is already tracked, or the check fails, results go to `~/.local/state/sr-shield/runs/`.
 - A report lists where the code is vulnerable. Share it with care.
-- The session that traced the code gives the verdict. There is **no independent review**.
+- With six or more types, up to four read-only `path-tracer` agents trace groups of types. It asks once before starting; say in the request how to run it (parallel, no agents, do not ask) to skip the question. Types whose agent does not answer stay `확인하지 못함` (not confirmed).
+- A read-only `verdict-verifier` agent gets only the location, type and claim of each `뚫림` (vulnerable) candidate and tries to refute it. A refutation needs the blocking `file:line`, and refuted claims stay in the report. `막힘` (blocked) verdicts are not reviewed.
+- **It costs more, and the benefit is not yet shown.** One run on the largest test apps took $5.72 and 14m28s (v0.6.0: $1.19 to $1.92). The review removed no finding in that run ([measurements](evals/README.md)).
 - Example: [an HTML report from a real run](https://seokrae.github.io/sr-shield/example-report.html)
 
 ## Install

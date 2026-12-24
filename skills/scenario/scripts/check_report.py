@@ -258,12 +258,18 @@ def check_rank(run, rows):
                 errors.append(f"{where}: impact에는 impact_reason이 필요합니다")
         if "group" in row:
             if filled(row["group"]):
-                groups.setdefault(row["group"], []).append(where)
+                groups.setdefault(row["group"], []).append((where, str(row.get("fix")).strip()))
             else:
                 errors.append(f"{where}: group은 빈 글이 아닌 문자열이어야 합니다")
     for members in groups.values():
         if len(members) < 2:
-            errors.append(f"{members[0]}: 이 group은 뚫림 한 줄에만 있습니다. 이름을 맞추거나 group을 지웁니다")
+            errors.append(f"{members[0][0]}: 이 group은 뚫림 한 줄에만 있습니다. 이름을 맞추거나 group을 지웁니다")
+        elif len({fix for _, fix in members}) > 1:
+            lines = ", ".join(where.rsplit(":", 1)[1] for where, _ in members)
+            errors.append(
+                f"{members[0][0]}: 같은 group인 {lines}번 줄의 fix가 서로 다릅니다. 그 줄들의 group을 지웁니다. "
+                "변경 하나만으로 모든 경로가 막힐 때에만 fix를 그 변경 하나로 똑같이 적고 group을 남깁니다"
+            )
     return errors
 
 

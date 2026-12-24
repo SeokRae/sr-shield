@@ -340,7 +340,7 @@ class ScenarioScripts(unittest.TestCase):
     def broken(self, line, impact, title, group=None):
         at = f"app.py:{line}"
         rows = self.rows(locations=[at], path=[{"at": at, "note": "n"}], title=title, impact=impact,
-                         impact_reason=f"이유 {title}")[0]
+                         impact_reason=f"이유 {title}", fix=group or title)[0]
         if group:
             rows["group"] = group
         return rows
@@ -410,6 +410,14 @@ class ScenarioScripts(unittest.TestCase):
                 rows[0] = {k: v for k, v in rows[0].items() if v is not None}
                 self.write(run_dir, rows)
                 self.assertIn(message, self.script("check_report.py", str(run_dir), code=1))
+
+    def test_grouped_rows_need_the_same_fix(self):
+        run_dir = self.start("--types", "T01,T06")
+        rows = self.ranked()
+        rows[1]["fix"] = "다른 곳의 수정"
+        self.write(run_dir, rows)
+        out = self.script("check_report.py", str(run_dir), code=1)
+        self.assertIn("2, 3번 줄의 fix가 서로 다릅니다", out)
 
     def test_rows_without_impact_from_an_older_run_still_render(self):
         run_dir = self.start("--types", "T01,T06")

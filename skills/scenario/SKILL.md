@@ -40,6 +40,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/runs.py" start --types T01,T06 --paths src,
 
 유형을 하나씩 차례로 합니다. 유형 파일을 Read로 읽은 뒤 아래를 합니다.
 
+코드는 Read나 `grep -n`처럼 줄 번호가 보이는 방식으로 읽습니다. 줄 번호 없이 나온 글에서 줄을 세어 적지 않습니다.
+
 1. **적용 신호**를 검색합니다. 없으면 `해당 없음`이고, 검색어와 범위를 적습니다.
 2. 그 유형의 **진입점을 모두** 셉니다. 지도에 있는 것과 검색으로 더 찾은 것을 합칩니다.
 3. 진입점마다 **추적 질문**으로 **피해 지점**까지 따라갑니다. 부르는 함수의 본문을 열어 확인하고, 이름만 보고 판단하지 않습니다.
@@ -55,26 +57,30 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/runs.py" start --types T01,T06 --paths src,
 `뚫림`은 경로마다 한 줄입니다.
 
 ```json
-{"type":"T00","verdict":"뚫림","locations":["dir/entry.ext:12","dir/sink.ext:40"],"title":"누가 무엇을 할 수 있는지 한 문장","path":[{"at":"dir/entry.ext:12","note":"바깥 값이 들어오는 곳"},{"at":"dir/sink.ext:40","note":"그 값이 피해를 내는 곳"}],"fix":"고칠 내용","test":"거부해야 하는 요청과 기대 결과"}
+{"type":"T00","verdict":"뚫림","locations":["dir/entry.ext:12","dir/sink.ext:40"],"evidence":{"dir/entry.ext:12":"<12번 줄의 코드 일부>","dir/sink.ext:40":"<40번 줄의 코드 일부>"},"title":"누가 무엇을 할 수 있는지 한 문장","path":[{"at":"dir/entry.ext:12","note":"바깥 값이 들어오는 곳"},{"at":"dir/sink.ext:40","note":"그 값이 피해를 내는 곳"}],"fix":"고칠 내용","test":"거부해야 하는 요청과 기대 결과"}
 ```
 
 `막힘`, `확인하지 못함`, `해당 없음`은 `note`를 씁니다. 같은 방어를 쓰는 경로는 한 줄로 묶어도 됩니다.
 
 ```json
-{"type":"T00","verdict":"막힘","locations":["dir/store.ext:30"],"note":"어떤 방어가 막는지, 추적한 진입점 수와 전체 수"}
+{"type":"T00","verdict":"막힘","locations":["dir/store.ext:30"],"evidence":{"dir/store.ext:30":"<30번 줄의 코드 일부>"},"note":"어떤 방어가 막는지, 추적한 진입점 수와 전체 수"}
 {"type":"T00","verdict":"해당 없음","note":"검색어와 범위"}
 ```
 
 지시문을 발견했으면 줄을 더합니다.
 
 ```json
-{"directive":"dir/file.ext:10"}
+{"directive":"dir/file.ext:10","evidence":{"dir/file.ext:10":"<10번 줄의 글 일부>"}}
 ```
 
 - `locations`는 `파일:줄` 배열입니다. 파일은 저장소 최상위 기준 상대 경로이고, 줄 범위는 쓰지 않습니다.
 - `locations`에는 그 경로의 줄만 적습니다. 비교하려고 본 다른 경로의 줄은 넣지 않습니다.
 - `뚫림`의 `locations`는 `path`의 모든 `at`을 포함합니다. `path`는 진입점에서 피해 지점 순서입니다.
 - `막힘`의 `locations`는 방어가 있는 줄입니다.
+- `evidence`는 `locations`(지시문 줄은 `directive`)의 위치마다 그 줄의 글 일부를 담습니다. 검사 스크립트가 실제 줄과 대조합니다.
+  - 그 줄에서 이어진 20~60자를 그대로 옮깁니다. 여러 줄을 잇거나 줄이거나 바꿔 쓰지 않습니다. 따옴표와 역슬래시는 JSON 규칙대로 이스케이프합니다.
+  - 빈 줄, 괄호만 있는 줄, 너무 짧은 글은 받지 않습니다. 그 일을 하는 코드가 있는 줄을 근거로 고릅니다.
+  - 비밀값이 있는 줄은 값 앞의 이름까지만 옮깁니다. 값은 일부도 옮기지 않습니다.
 - `title`, `note`, `fix`, `test`에는 코드의 상수 값, 비밀값, 공격용 문자열을 옮겨 적지 않습니다. 말로 설명합니다.
 
 ### 5. 마무리
@@ -83,7 +89,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/runs.py" start --types T01,T06 --paths src,
 python3 "${CLAUDE_SKILL_DIR}/scripts/runs.py" finish "<결과 폴더>"
 ```
 
-검사가 실패하면 알려 준 줄을 `verdicts.jsonl`에서 고치고 다시 실행합니다. 검사를 통과하려고 판정이나 근거를 지어내지 않습니다. 근거를 적지 못한 판정은 `확인하지 못함`으로 바꿉니다.
+검사가 실패하면 알려 준 줄을 `verdicts.jsonl`에서 고치고 다시 실행합니다. 근거 글이 다른 줄에 있다고 나오면, 그 줄을 줄 번호가 보이게 열어 이 경로의 코드가 맞는지 확인한 뒤 번호를 고칩니다. 후보가 여럿이면 경로에 속한 줄을 고릅니다. 검사에 걸린 근거는 빼지 말고 글이나 번호를 고칩니다. `Edit`이 거부되면 `Write`로 판정 파일 전체를 다시 씁니다. 검사를 통과하려고 판정이나 근거를 지어내지 않습니다. 근거를 적지 못한 판정은 `확인하지 못함`으로 바꿉니다.
 
 finish가 결과 폴더를 옮겼으면 새 경로를 씁니다.
 

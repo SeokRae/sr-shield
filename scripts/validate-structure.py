@@ -8,6 +8,8 @@ import re
 import sys
 from pathlib import Path
 
+import build_page
+
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "skills" / "threat-catalog"
 TYPES = CATALOG / "references" / "types"
@@ -205,6 +207,16 @@ def check_type_neutrality():
                     )
 
 
+def check_page():
+    if not build_page.PAGE.is_file():
+        errors.append("소개 페이지가 없습니다: docs/index.html")
+        return
+    try:
+        errors.extend(build_page.check(build_page.PAGE.read_text(encoding="utf-8")))
+    except (ValueError, KeyError, AttributeError) as e:
+        errors.append(f"소개 페이지의 생성 구역을 만들 수 없습니다: {e}")
+
+
 def main():
     names = skill_names()
     check_versions()
@@ -215,6 +227,7 @@ def main():
     check_standard_ids()
     check_type_index()
     check_type_neutrality()
+    check_page()
 
     if errors:
         print(f"✖ 구조 검사 실패 ({len(errors)}건)")

@@ -1,6 +1,6 @@
 # sr-shield 평가
 
-`plugin/`에는 `claude plugin eval` 케이스가, `fixtures/`에는 케이스와 시험 실행에 쓰는 작은 앱이 있습니다.
+`plugin/`에는 `claude plugin eval` 케이스가, `fixtures/`에는 케이스와 시험 실행에 쓰는 작은 앱이 있습니다. [`bench/`](bench/README.md)에는 유형별 판정 정확도를 재는 코드, 정답, 채점 스크립트가 있습니다.
 
 ## 시험 코드
 

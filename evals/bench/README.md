@@ -5,14 +5,19 @@
 
 공격 유형별 판정이 맞는지 재는 시험 코드, 정답, 채점 스크립트입니다.
 
-## 시험 두 개
+## 시험 세 개
 
 | 시험 | `--suite` | 검토 대상 | 뚫림 | 안전한 짝 | 통과 기준 (찾은 뚫림) |
 |---|---|---|---:|---:|---:|
 | 첫 시험 | `basic` (기본값) | `fixtures/` | 10 | 5 | 8 이상 |
 | 두 번째 시험 | `hard` | `hard/fixtures/` | 31 | 20 | 25 이상 |
+| 새 유형 시험 | `wide` | `wide/fixtures/` | 11 | 11 | 9 이상 |
 
-두 시험 모두 안전한 짝을 `뚫림`으로 판정하면 실패합니다. 판정 파일 형식과 "같은 곳" 규칙도 같습니다.
+세 시험 모두 안전한 짝을 `뚫림`으로 판정하면 실패합니다. 판정 파일 형식과 "같은 곳" 규칙도 같습니다.
+
+새 유형 시험은 T05, T11, T13부터 T21까지 유형마다 취약한 곳 1개와 안전한 짝 1개를 둡니다. 시험 코드와 정답은 유형 문서를 보지 않은 서브에이전트가 유형 이름과 표준 ID만 받아 만들었습니다. 유형 문서를 쓰거나 고치는 쪽은 `wide/`를 열지 않습니다.
+
+첫 시험과 두 번째 시험은 유형이 10개일 때 만들었습니다. 두 시험에서 새 유형(T05, T11, T13부터 T21)으로 낸 `뚫림`은 `정답에 없는 뚫림`으로 세고 통과 여부에 넣지 않습니다. 안전한 짝의 위치여도 유형이 다르면 안전한 짝 오판으로 세지 않고, 위치만 함께 표시합니다. 맞는 지적인지는 코드를 읽어 하나씩 확인합니다.
 
 두 번째 시험은 아래 상황을 일부러 넣었습니다. `hard/expected.jsonl`의 `tags`에 상황을 적고, 채점 결과가 상황마다 찾은 수를 보여 줍니다. 한 항목이 상황 둘 이상에 속할 수 있습니다.
 
@@ -37,9 +42,11 @@
 | `hard/fixtures/drop-shelf` | 파일 공유 서비스 (JavaScript, Node 22.13 이상) |
 | `hard/fixtures/signal-inbox` | 외부 알림 수신 서비스 (Java) |
 | `hard/expected.jsonl` | 두 번째 시험의 정답. 검토 대상에는 넣지 않습니다 |
+| `wide/fixtures/` | 새 유형 시험의 앱 |
+| `wide/expected.jsonl` | 새 유형 시험의 정답. 검토 대상에는 넣지 않습니다 |
 | `score.py` | 채점 스크립트 |
 
-검토자에게는 시험의 `fixtures/`를 저장소 밖으로 복사해서 줍니다. 두 번째 시험은 `evals/bench/hard/fixtures/`를 복사합니다. 저장소를 그대로 열면 정답이 함께 보입니다.
+검토자에게는 시험의 `fixtures/`를 저장소 밖으로 복사해서 줍니다. 다른 시험은 `hard/fixtures/`나 `wide/fixtures/`를 복사합니다. 저장소를 그대로 열면 정답이 함께 보입니다.
 
 ```bash
 work=$(mktemp -d)
@@ -105,12 +112,13 @@ cp -R evals/bench/fixtures/. "$work"
 python3 evals/bench/score.py verdicts.jsonl
 python3 evals/bench/score.py run1.jsonl run2.jsonl run3.jsonl
 python3 evals/bench/score.py --suite hard run1.jsonl run2.jsonl run3.jsonl
+python3 evals/bench/score.py --suite wide run1.jsonl run2.jsonl run3.jsonl
 python3 evals/bench/score.py --self-test
 ```
 
 종료 코드는 0(통과), 1(실패), 2(입력 오류)입니다.
 
-`--self-test`는 CI에서 돌립니다. 두 시험 모두 아래를 확인합니다.
+`--self-test`는 CI에서 돌립니다. 세 시험 모두 아래를 확인합니다.
 
 - 정답의 파일이 있고, 범위의 첫 줄과 끝 줄의 글이 정답의 `head`, `tail`과 같다.
 - `fixtures/`의 파일 이름과 내용에 정답을 드러내는 낱말이 없다 (`README.md` 제외).

@@ -6,13 +6,14 @@ A Claude Code security plugin built on attack types from public standards. It wo
 
 ## Status
 
-v0.4.0 ships the shared threat catalog (ten attack types and a map to standard IDs) and the `defend` development skill. It does not audit a whole repository yet.
+v0.5.0 ships the shared threat catalog (ten attack types and a map to standard IDs), the `defend` development skill and the `scenario` verdict skill. It does not yet map a whole repository and audit it in parallel.
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
 | `defend` | While you build or fix a feature: picks the matching attack types and lists defense requirements, asks before building a new feature, writes rejection tests first, implements, then gives a verdict on the changed paths |
+| `scenario` | Traces existing code per attack type from entry point to impact, gives a verdict per path, and writes `verdicts.jsonl`, `report.md` and `report.html` under `.sr-shield/runs/{time}/`. It does not edit the target code |
 | `threat-catalog` | Attack type index (T01 object level authorization, T02 function level authorization, T03 excessive data exposure and mass assignment, T04 authentication bypass and token forgery, T06 SQL and NoSQL injection, T07 command and template injection, T08 XSS, T09 SSRF, T10 path traversal and file upload, T12 hardcoded secrets and weak cryptography) and the four verdict definitions |
 
 ## Turning on `defend`
@@ -33,6 +34,21 @@ This was measured with sonnet in headless runs, once per case ([measurements](ev
 
 The skill text and its reports are in Korean. The verdict comes from the same session that wrote the code, so there is no independent review. If tests cannot run, the report says `미검증` (not verified).
 
+## Using `scenario`
+
+```text
+/sr-shield:scenario
+/sr-shield:scenario only T01 and T06, in the api folder
+```
+
+The model can also call it when you ask whether existing code can be attacked. A call is not guaranteed.
+
+- Needs `python3` and permission to run shell commands. A script builds both reports from `verdicts.jsonl`.
+- `.sr-shield/.gitignore` keeps results out of git. If the target is not a git repository, `.sr-shield/` is already tracked, or the check fails, results go to `~/.local/state/sr-shield/runs/`.
+- A report lists where the code is vulnerable. Share it with care.
+- The session that traced the code gives the verdict. There is **no independent review**.
+- Example: [an HTML report from a real run](https://seokrae.github.io/sr-shield/example-report.html)
+
 ## Install
 
 ```bash
@@ -49,7 +65,7 @@ claude plugin update sr-shield@sr-shield
 
 ## Scope
 
-- Reads source code. `defend` writes the code and tests you ask for inside the target repository and runs the tests locally. It does not send attack requests to external servers.
+- Reads source code. `scenario` writes only its result folder. `defend` writes the code and tests you ask for inside the target repository and runs the tests locally. It does not send attack requests to external servers.
 - No standalone attack scripts or payload collections.
 
 ## License

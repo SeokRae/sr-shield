@@ -12,12 +12,16 @@
 .github/workflows/pages.yml             # main에 push하면 docs/를 GitHub Pages로 배포
 scripts/validate-structure.py
 scripts/build_page.py                   # 소개 페이지의 생성 구역을 채운다
+scripts/test_scenario.py                # scenario의 결과 스크립트 시험 (모델 없음)
 docs/index.html                         # 소개 페이지
+docs/example-report.html                # scenario가 evals/fixtures로 만든 리포트 예시
 docs/sources.md                         # 표준 ID, 확인한 주소, 확인일
 skills/threat-catalog/
   SKILL.md                              # 유형 색인, 판정 정의
   references/types/T{NN}-{name}.md      # 유형 파일
 skills/defend/SKILL.md                  # 개발 도움 스킬
+skills/scenario/SKILL.md                # 시나리오 판정 스킬
+skills/scenario/scripts/                # 결과 폴더, 리포트 생성, 검사
 evals/
   README.md                             # 평가 실행 방법과 측정 기록
   fixtures/                             # 평가와 시험 실행에 쓰는 작은 앱
@@ -69,6 +73,7 @@ evals/
 ```bash
 python3 scripts/validate-structure.py
 python3 evals/bench/score.py --self-test
+python3 scripts/test_scenario.py
 claude plugin validate --strict .
 claude --plugin-dir .   # 스킬 목록에 sr-shield 스킬이 나오는지 확인
 ```

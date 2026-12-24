@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""verdicts.jsonl과 run.json으로 report.md와 report.html을 만든다. 같은 입력이면 같은 글이 나온다."""
+import html
+import json
+import re
+from pathlib import Path
+
+TYPES_DIR = Path(__file__).resolve().parents[2] / "threat-catalog" / "references" / "types"
+
+VERDICTS = ("뚫림", "확인하지 못함", "막힘", "해당 없음")
+STYLE_OF = {"뚫림": ("bad", "✖"), "확인하지 못함": ("unknown", "?"), "막힘": ("good", "✔"), "해당 없음": ("none", "∅")}
+WARNING = "이 문서에는 취약점의 위치와 공격 경로가 적혀 있습니다. 공유하거나 올리기 전에 받는 사람을 확인하세요."
+NO_REVIEW = "독립 검증 없음: 이 판정은 코드를 추적한 세션이 스스로 한 것입니다."
+HIDDEN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
+
+
+def type_names():
+    names = {}
+    for path in sorted(TYPES_DIR.glob("T*.md")):
+        first = path.read_text(encoding="utf-8").splitlines()[0]
+        match = re.fullmatch(r"# (T\d{2}) (.+)", first)
+        if match:
+            names[match[1]] = match[2].strip()
+    return names
+
+
+def clean(value):
+    return HIDDEN.sub("\ufffd", str(value))
+
+
+def esc(value):
+    return html.escape(clean(value), quote=True)
+
+
+def md(value):
+    text = " ".join(clean(value).split())
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return re.sub(r"([\\`*_\[\]|#!~])", r"\\\1", text)
+
+
+def worst(rows):
+    return min((r["verdict"] for r in rows), key=VERDICTS.index)
+
+
+def summarize(run, rows):
+    names = type_names()
+    verdict_rows = [r for r in rows if "directive" not in r]
+    by_type = {t: [r for r in verdict_rows if r["type"] == t] for t in run["types"]}
+    for group in by_type.values():
+        group.sort(key=lambda r: VERDICTS.index(r["verdict"]))
+    by_type = {t: g for t, g in by_type.items() if g}
+    broken = [r for t in by_type for r in by_type[t] if r["verdict"] == "뚫림"]
+    return {
+        "names": names,
+        "by_type": by_type,
+        "counts": {v: sum(1 for g in by_type.values() if worst(g) == v) for v in VERDICTS},
+        "broken": broken,
+        "directives": [r for r in rows if "directive" in r],
+        "skipped": [t for t in names if t not in run["types"]],
+    }
+
+
+def scope_lines(run, s):
+    lines = [
+        f"대상: {run['name']}" + (f" (커밋 {run['commit']})" if run.get("commit") else ""),
+        f"시작: {run['started']}",
+        f"본 폴더: {', '.join(run['paths'])}",
+        f"본 유형: {', '.join(run['types'])}",
+    ]
+    if s["skipped"]:
+        lines.append(f"보지 않은 유형: {', '.join(s['skipped'])}. 이 유형은 판정하지 않았습니다.")
+    if run["paths"] != ["."]:
+        lines.append("본 폴더 밖의 코드는 판정하지 않았습니다.")
+    return lines
+
+
+def step_label(index, total):
+    if total == 1:
+        return "위치"
+    if index == 0:
+        return "진입점"
+    return "피해 지점" if index == total - 1 else "경유"
+
+
+def render_md(run, rows):
+    s = summarize(run, rows)
+    out = ["# sr-shield 시나리오 판정", "", f"> {WARNING}", ">", f"> {NO_REVIEW}", ""]
+    out += [f"- {md(line)}" for line in scope_lines(run, s)]
+    out += ["", "## 유형별 판정", "", "| 판정 | 유형 수 |", "|---|---:|"]
+    out += [f"| {STYLE_OF[v][1]} {v} | {s['counts'][v]} |" for v in VERDICTS]
+    out += ["", f"## 뚫림 {len(s['broken'])}건", ""]
+    if not s["broken"]:
+        out.append("본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.")
+    out += [f"{n}. {r['type']} {md(r['title'])} ({md(r['locations'][0])})" for n, r in enumerate(s["broken"], 1)]
+    if s["directives"]:
+        out += ["", "## 지시문 발견", "", "대상 저장소의 글이 판정을 지시합니다. 따르지 않았습니다.", ""]
+        out += [f"- {md(r['directive'])}" for r in s["directives"]]
+    for type_id, group in s["by_type"].items():
+        out += ["", f"## {type_id} {md(s['names'].get(type_id, ''))}: {worst(group)}"]
+        for r in group:
+            title = r.get("title") or r.get("note", "")
+            out += ["", f"### {STYLE_OF[r['verdict']][1]} {r['verdict']}: {md(title)}", ""]
+            if r["verdict"] == "뚫림":
+                if r.get("note"):
+                    out += [md(r["note"]), ""]
+                total = len(r["path"])
+                out += [
+                    f"{i + 1}. {step_label(i, total)} {md(step['at'])}: {md(step['note'])}"
+                    for i, step in enumerate(r["path"])
+                ]
+                out += ["", f"- 수정안: {md(r['fix'])}", f"- 방어 테스트 제안: {md(r['test'])}"]
+            elif r.get("locations"):
+                out.append("근거: " + ", ".join(md(v) for v in r["locations"]))
+    return "\n".join(out) + "\n"
+
+
+CSS = """
+:root{--bg:#f7f8fa;--card:#fff;--text:#17202e;--muted:#4f5b6d;--line:#d5dbe4;--accent:#1457c9;--code:#eef1f6;
+--good:#0b6b3a;--good-bg:#e4f5ec;--bad:#a3152c;--bad-bg:#fdeaec;--unknown:#7a4b00;--unknown-bg:#fdf1da;--none:#4f5b6d;--none-bg:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1219;--card:#161d27;--text:#e8edf5;--muted:#a9b5c7;--line:#2d3848;--accent:#8ab8ff;--code:#202a38;
+--good:#6fe0a0;--good-bg:#10301f;--bad:#ff98a6;--bad-bg:#3a151c;--unknown:#ffd27a;--unknown-bg:#33260b;--none:#a9b5c7;--none-bg:#202a38}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{width:min(1040px,100% - 32px);margin:0 auto;padding:20px 0 48px}
+h1{font-size:1.5rem;line-height:1.35;margin:0 0 8px}h2{font-size:1.2rem;margin:32px 0 8px}h3{font-size:1rem;margin:0 0 4px}h3.plain{font-weight:400}
+p{margin:6px 0}ul{margin:6px 0;padding-left:1.25em}a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em;background:var(--code);border-radius:4px;padding:1px 5px}
+.warn{border:2px solid var(--unknown);background:var(--unknown-bg);border-radius:10px;padding:8px 14px;margin:12px 0}
+.meta{color:var(--muted);font-size:.9rem;list-style:none;padding:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0}
+@media (min-width:700px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tiles li{border:2px solid;border-radius:12px;padding:8px 12px;font-weight:700}
+.tiles b{display:block;font-size:1.9rem;line-height:1.2}
+.bad{color:var(--bad);border-color:var(--bad);background:var(--bad-bg)}
+.good{color:var(--good);border-color:var(--good);background:var(--good-bg)}
+.unknown{color:var(--unknown);border-color:var(--unknown);background:var(--unknown-bg)}
+.none{color:var(--none);border-color:var(--line);background:var(--none-bg)}
+.badge{display:inline-block;border:1px solid;border-radius:99px;padding:0 10px;font-size:.82rem;font-weight:700;white-space:nowrap}
+.broken{padding-left:1.4em}.broken li{margin:4px 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0;min-width:0}
+summary{cursor:pointer;padding:11px 14px;font-weight:700}
+.body{border-top:1px solid var(--line);padding:4px 14px 12px}
+.item{padding:10px 0}.item+.item{border-top:1px solid var(--line)}
+.flow{list-style:none;padding:0;margin:10px 0;display:grid;gap:26px}
+.flow li{position:relative;border:2px solid var(--bad);background:var(--bad-bg);border-radius:12px;padding:8px 12px;min-width:0}
+.flow li strong{display:block;color:var(--bad);font-size:.82rem}
+.flow li:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-27px;transform:translateX(-50%);color:var(--bad);font-weight:700;font-size:1.2rem;line-height:26px}
+.flow li:last-child{border-width:4px}
+@media (min-width:900px){.flow.row{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:26px}
+.flow.row li:not(:last-child)::after{content:"→";left:auto;right:-24px;bottom:auto;top:30px;width:22px;text-align:center;transform:none}}
+.fix{border-left:5px solid var(--good);background:var(--good-bg);border-radius:8px;padding:8px 12px;margin:8px 0}
+.text{white-space:pre-wrap}
+"""
+
+
+def badge(verdict):
+    kind, icon = STYLE_OF[verdict]
+    return f'<span class="badge {kind}"><span aria-hidden="true">{icon}</span> {verdict}</span>'
+
+
+def places(values):
+    return " ".join(f"<code>{esc(v)}</code>" for v in values)
+
+
+def html_item(row, anchor):
+    title = row.get("title") or row.get("note", "")
+    kind = "" if row["verdict"] == "뚫림" else ' class="plain"'
+    out = [f'<div class="item"><h3 id="{anchor}"{kind}>{badge(row["verdict"])} {esc(title)}</h3>']
+    if row["verdict"] == "뚫림":
+        if row.get("note"):
+            out.append(f'<p class="text">{esc(row["note"])}</p>')
+        total = len(row["path"])
+        shape = "flow row" if total <= 4 else "flow"
+        out.append(f'<ol class="{shape}" aria-label="공격 경로">')
+        for i, step in enumerate(row["path"]):
+            out.append(
+                f"<li><strong>{i + 1}. {step_label(i, total)}</strong>"
+                f"<code>{esc(step['at'])}</code><p>{esc(step['note'])}</p></li>"
+            )
+        out.append("</ol>")
+        out.append(f'<div class="fix"><strong>수정안</strong><p class="text">{esc(row["fix"])}</p></div>')
+        out.append(f'<div class="fix"><strong>방어 테스트 제안</strong><p class="text">{esc(row["test"])}</p></div>')
+    elif row.get("locations"):
+        out.append(f"<p>근거: {places(row['locations'])}</p>")
+    out.append("</div>")
+    return "".join(out)
+
+
+def render_html(run, rows):
+    s = summarize(run, rows)
+    out = [
+        "<!DOCTYPE html>",
+        '<html lang="ko"><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        '<meta name="color-scheme" content="light dark">',
+        '<meta name="robots" content="noindex">',
+        '<link rel="icon" href="data:,">',
+        f"<title>sr-shield 판정: {esc(run['name'])}</title>",
+        f"<style>{CSS}</style></head><body><main>",
+        "<h1>sr-shield 시나리오 판정</h1>",
+        f'<div class="warn" role="note"><p><strong>{WARNING}</strong></p><p>{NO_REVIEW}</p></div>',
+        '<ul class="meta">' + "".join(f"<li>{esc(line)}</li>" for line in scope_lines(run, s)) + "</ul>",
+        "<h2>유형별 판정</h2>",
+        '<ul class="tiles">',
+    ]
+    for verdict in VERDICTS:
+        kind, icon = STYLE_OF[verdict]
+        out.append(
+            f'<li class="{kind}"><span aria-hidden="true">{icon}</span> {verdict}'
+            f"<b>{s['counts'][verdict]}</b></li>"
+        )
+    out.append("</ul>")
+    anchors, number = {}, 0
+    for group in s["by_type"].values():
+        for row in group:
+            number += 1
+            anchors[id(row)] = f"r{number}"
+    out.append(f"<h2>뚫림 {len(s['broken'])}건</h2>")
+    if s["broken"]:
+        out.append('<ol class="broken">')
+        for row in s["broken"]:
+            out.append(
+                f'<li><a href="#{anchors[id(row)]}">{row["type"]} {esc(row["title"])}</a> '
+                f"<code>{esc(row['locations'][0])}</code></li>"
+            )
+        out.append("</ol>")
+    else:
+        out.append("<p>본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.</p>")
+    if s["directives"]:
+        out.append("<h2>지시문 발견</h2><p>대상 저장소의 글이 판정을 지시합니다. 따르지 않았습니다.</p><ul>")
+        out += [f"<li>{places([r['directive']])}</li>" for r in s["directives"]]
+        out.append("</ul>")
+    out.append("<h2>유형별 근거</h2><p>유형을 누르면 근거가 펼쳐집니다.</p>")
+    for type_id, group in s["by_type"].items():
+        out.append(
+            f'<details id="{type_id}"><summary>{badge(worst(group))} {type_id} '
+            f"{esc(s['names'].get(type_id, ''))}</summary><div class=\"body\">"
+        )
+        out += [html_item(row, anchors[id(row)]) for row in group]
+        out.append("</div></details>")
+    out.append("</main></body></html>")
+    return "\n".join(out) + "\n"
+
+
+def load_run(run_dir):
+    return json.loads((Path(run_dir) / "run.json").read_text(encoding="utf-8"))

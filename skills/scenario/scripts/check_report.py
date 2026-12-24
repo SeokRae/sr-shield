@@ -287,16 +287,37 @@ def check_data(run, rows):
             errors.append(f"{where}: evidence의 키는 locations에 있어야 합니다")
         for value in locations:
             locate(where, value, evidence)
+        review = row.get("review")
+        if review is not None:
+            result = review.get("result") if isinstance(review, dict) else None
+            if result not in report.REVIEWS:
+                errors.append(f"{where}: review.result는 {', '.join(report.REVIEWS)} 중 하나여야 합니다")
+                continue
+            expected = "막힘" if result == report.REFUTED else "뚫림"
+            if verdict != expected:
+                errors.append(f"{where}: review가 {result}이면 verdict는 {expected}이어야 합니다")
+                continue
+            if result != report.UPHELD and not filled(review.get("note")):
+                errors.append(f"{where}: {result}에는 review.note가 필요합니다")
+            if result == report.REFUTED:
+                blocking, quotes = review.get("locations"), review.get("evidence")
+                if not isinstance(blocking, list) or not blocking or not isinstance(quotes, dict):
+                    errors.append(f"{where}: 반박함에는 막는 코드의 review.locations와 review.evidence가 필요합니다")
+                else:
+                    for value in blocking:
+                        locate(f"{where}: review", value, quotes)
+        refuted = report.is_refuted(row)
         if verdict != "뚫림":
             if not filled(row.get("note")):
                 errors.append(f"{where}: {verdict}에는 note가 필요합니다")
-            continue
-        for key in ("title", "fix", "test"):
+            if not refuted:
+                continue
+        for key in ("title",) if refuted else ("title", "fix", "test"):
             if not filled(row.get(key)):
-                errors.append(f"{where}: 뚫림에는 {key}가 필요합니다")
+                errors.append(f"{where}: {'반박한 지적' if refuted else '뚫림'}에는 {key}가 필요합니다")
         steps = row.get("path")
         if not isinstance(steps, list) or not steps:
-            errors.append(f"{where}: 뚫림에는 path 배열이 필요합니다")
+            errors.append(f"{where}: {'반박한 지적' if refuted else '뚫림'}에는 path 배열이 필요합니다")
             continue
         for step in steps:
             if not isinstance(step, dict) or not filled(step.get("note")):

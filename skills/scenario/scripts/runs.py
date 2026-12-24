@@ -164,6 +164,7 @@ def finish(args):
     print("✔ 검사 통과")
     print("유형별 판정: " + ", ".join(f"{v} {s['counts'][v]}" for v in report.VERDICTS))
     print(f"뚫림 경로: {len(s['broken'])}건")
+    print(report.review_line(s))
     print(f"리포트: {run_dir / 'report.html'}")
     print(f"리포트(마크다운): {run_dir / 'report.md'}")
     return 0

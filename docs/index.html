@@ -172,7 +172,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
 
 <header class="hero">
   <div>
-    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.6.0<!-- /gen:version --></small></p>
+    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.7.0<!-- /gen:version --></small></p>
     <h1>이 공격이 내 코드에서 막히는지 근거와 함께 답하고, 막으면서 개발하게 돕습니다</h1>
     <p class="lead">공개 표준에서 고른 공격 유형 <!-- gen:count -->21<!-- /gen:count -->개가 기준입니다. 언어와 프레임워크는 가리지 않아요.</p>
     <div class="install">
@@ -180,7 +180,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
       <pre><code id="cmd">claude plugin marketplace add <span class="nb">SeokRae/sr-shield</span>
 claude plugin install <span class="nb">sr-shield@sr-shield</span></code></pre>
     </div>
-    <p class="note">있는 코드는 <code>scenario</code>가 판정해 리포트를 남기고, 만드는 코드는 <code>defend</code>가 바꾼 경로를 판정합니다. 저장소 전체 지도를 만들어 병렬로 점검하는 <code>assess</code>는 <strong>준비 중</strong>입니다.</p>
+    <p class="note">있는 코드는 <code>scenario</code>가 판정해 리포트를 남기고, 만드는 코드는 <code>defend</code>가 바꾼 경로를 판정합니다. 저장소 전체 지도를 만들어 점검하는 <code>assess</code>는 <strong>준비 중</strong>입니다.</p>
   </div>
   <figure class="map">
     <ol aria-label="공격, 방어, 데이터의 관계">
@@ -358,12 +358,12 @@ OK</code></pre>
 
 <section class="block" id="scenario" aria-labelledby="h-scenario">
   <h2 id="h-scenario">3. 있는 코드를 판정합니다</h2>
-  <p><code>scenario</code>는 유형을 하나씩 골라 진입점에서 피해 지점까지 추적하고, 결과를 HTML과 마크다운 리포트로 남깁니다. 대상 코드는 고치지 않아요.</p>
+  <p><code>scenario</code>는 공격 유형마다 진입점에서 피해 지점까지 추적하고, 결과를 HTML과 마크다운 리포트로 남깁니다. 대상 코드는 고치지 않아요.</p>
   <pre><code>/sr-shield:scenario</code></pre>
   <ol class="story">
     <li>
       <h3>1. 추적</h3>
-      <p>유형마다 적용 신호를 찾고, 진입점을 모두 센 뒤 경로를 따라갑니다. 유형이나 폴더를 좁혀 부를 수 있어요.</p>
+      <p>유형마다 적용 신호를 찾고, 진입점을 모두 센 뒤 경로를 따라갑니다. 유형이나 폴더를 좁혀 부를 수 있어요. 기본 실행은 한 세션이 유형을 차례로 추적합니다.</p>
     </li>
     <li>
       <h3>2. 판정과 근거</h3>
@@ -375,7 +375,16 @@ OK</code></pre>
     </li>
   </ol>
   <p><a href="example-report.html"><strong>실제 HTML 리포트 예시 열기</strong></a></p>
-  <p class="note">예시는 일부러 결함을 넣은 작은 시험용 앱(<code>ticket-desk</code>)을 모델 sonnet, 헤드리스 1회로 판정한 결과입니다. 스크립트가 만든 파일을 그대로 실었습니다. 판정은 추적한 세션이 스스로 한 것이라 <strong>독립 검증이 없습니다</strong>.</p>
+  <p class="note">예시는 일부러 결함을 넣은 작은 시험용 앱(<code>ticket-desk</code>)을 모델 sonnet, 헤드리스 1회, 기본 실행으로 판정한 결과입니다. 스크립트가 만든 파일을 그대로 실었습니다. 판정은 추적한 세션이 스스로 한 것이라 <strong>독립 검증이 없습니다</strong>.</p>
+  <h3>선택 기능: 병렬 추적과 독립 검증</h3>
+  <p>요청에서 밝힐 때만 켜고, 둘은 따로 켭니다. 켜면 에이전트 수와 비용이 늘어난다고 알리고 한 번 확인받습니다. 확인도 묻지 말라고 함께 적으면 바로 시작해요.</p>
+  <pre><code>/sr-shield:scenario 병렬 추적으로
+/sr-shield:scenario 독립 검증도 해줘</code></pre>
+  <ul>
+    <li><strong>병렬 추적:</strong> 읽기 전용 에이전트 최대 4개가 유형 묶음을 나눠 추적합니다. 에이전트가 답하지 않은 유형은 <code>확인하지 못함</code>으로 남습니다.</li>
+    <li><strong>독립 검증:</strong> 다른 읽기 전용 에이전트가 뚫림 후보의 위치, 유형, 주장만 받아 틀렸다는 근거를 찾습니다. 반박에는 막는 코드의 <code>파일:줄</code>이 있어야 하고, 반박한 주장은 리포트에 근거와 함께 남습니다.</li>
+  </ul>
+  <p class="note">둘 다 켜고 가장 큰 시험 앱 묶음을 1회 쟀을 때 5.72달러, 14분 28초였고, 이전 버전은 1.19~1.92달러였습니다. 그 1회에서 검증이 지운 지적은 0건입니다. 한 번 잰 값이고, 효과는 확인하지 못했어요.</p>
 </section>
 
 <section class="block" id="types" aria-labelledby="h-types">
@@ -903,13 +912,13 @@ claude plugin update sr-shield@sr-shield</code></pre>
   </details>
 
   <h3>아직 없는 기능</h3>
-  <p class="soon"><strong><code>assess</code></strong> <span class="tag">준비 중</span><br>저장소 전체 지도를 만들어 병렬로 점검하고 독립 검증을 거치는 기능</p>
+  <p class="soon"><strong><code>assess</code></strong> <span class="tag">준비 중</span><br>저장소 전체 지도를 만들어 점검하는 기능</p>
 </section>
 
 </main>
 
 <footer>
-  <p>sr-shield <!-- gen:version -->v0.6.0<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
+  <p>sr-shield <!-- gen:version -->v0.7.0<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
   <p>이 페이지는 방문 추적 코드와 외부 글꼴, 외부 스크립트를 쓰지 않습니다.</p>
 </footer>
 

@@ -28,11 +28,14 @@ function removeSeat(workshopId, memberId) {
   return true;
 }
 
+const memberById = (id) => state.members.find((m) => m.id === id);
+
 module.exports = {
   workshops,
   save,
   findWorkshop,
   memberByKeyHash,
+  memberById,
   trainingByCodeHash,
   seatsFor,
   addSeat,

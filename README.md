@@ -6,7 +6,7 @@ A Claude Code security plugin built on attack types from public standards. It wo
 
 ## Status
 
-v0.7.0 ships the shared threat catalog (21 attack types, a map to standard IDs, and [what each of the 20 standard items covers](skills/threat-catalog/references/coverage.md), in Korean), the `defend` development skill and the `scenario` verdict skill. `scenario` can trace types in parallel and independently challenge `뚫림` candidates. It does not yet map a whole repository.
+v0.7.0 ships the shared threat catalog (21 attack types, a map to standard IDs, and [what each of the 20 standard items covers](skills/threat-catalog/references/coverage.md), in Korean), the `defend` development skill and the `scenario` verdict skill. `scenario` can trace types in parallel and independently challenge `뚫림` candidates, only when you ask for it. It does not yet map a whole repository.
 
 ## Skills
 
@@ -46,10 +46,23 @@ The model can also call it when you ask whether existing code can be attacked. A
 - Needs `python3` and permission to run shell commands. A script builds both reports from `verdicts.jsonl`.
 - `.sr-shield/.gitignore` keeps results out of git. If the target is not a git repository, `.sr-shield/` is already tracked, or the check fails, results go to `~/.local/state/sr-shield/runs/`.
 - A report lists where the code is vulnerable. Share it with care.
-- With six or more types, up to four read-only `path-tracer` agents trace groups of types. It asks once before starting; say in the request how to run it (parallel, no agents, do not ask) to skip the question. Types whose agent does not answer stay `확인하지 못함` (not confirmed).
-- A read-only `verdict-verifier` agent gets only the location, type and claim of each `뚫림` (vulnerable) candidate and tries to refute it. A refutation needs the blocking `file:line`, and refuted claims stay in the report. `막힘` (blocked) verdicts are not reviewed.
-- **It costs more, and the benefit is not yet shown.** One run on the largest test apps took $5.72 and 14m28s (v0.6.0: $1.19 to $1.92). The review removed no finding in that run ([measurements](evals/README.md)).
+- By default one session traces the types one by one. It starts no agents and asks nothing about how to run. There is **no independent review** of its verdicts.
 - Example: [an HTML report from a real run](https://seokrae.github.io/sr-shield/example-report.html)
+
+### Optional: parallel tracing and independent review
+
+Each is turned on only when your request says so. The skill then says that agents and cost go up and asks once; if you also say not to ask for confirmation, it starts right away.
+
+```text
+/sr-shield:scenario with parallel tracing
+/sr-shield:scenario with independent review
+```
+
+"Be thorough" or "do not ask, just go" alone turns nothing on.
+
+- **Parallel tracing:** up to four read-only `path-tracer` agents trace groups of types. Types whose agent does not answer stay `확인하지 못함` (not confirmed).
+- **Independent review:** a read-only `verdict-verifier` agent gets only the location, type and claim of each `뚫림` (vulnerable) candidate and tries to refute it. A refutation needs the blocking `file:line`, and refuted claims stay in the report. `막힘` (blocked) verdicts are not reviewed.
+- **It costs more, and the benefit is not shown.** One run with both on, on the largest test apps, took $5.72 and 14m28s (v0.6.0: $1.19 to $1.92). The review removed no finding in that run ([measurements](evals/README.md)).
 
 ## Install
 

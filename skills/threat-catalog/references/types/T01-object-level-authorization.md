@@ -1,6 +1,6 @@
 # T01 객체 단위 인가 우회
 
-표준: [API1:2023](https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/) Broken Object Level Authorization, [A01:2025](https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/) Broken Access Control, [CWE-639](https://cwe.mitre.org/data/definitions/639.html), [CWE-862](https://cwe.mitre.org/data/definitions/862.html), [CWE-863](https://cwe.mitre.org/data/definitions/863.html), ASVS [v5.0.0-8.2.2, 8.3.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md)
+표준: [API1:2023](https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/) Broken Object Level Authorization, [A01:2025](https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/) Broken Access Control, [CWE-639](https://cwe.mitre.org/data/definitions/639.html), [CWE-862](https://cwe.mitre.org/data/definitions/862.html), [CWE-863](https://cwe.mitre.org/data/definitions/863.html), ASVS [v5.0.0-8.2.2](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md), [v5.0.0-8.3.1](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md)
 
 ## 공격 요지
 

@@ -1,7 +1,7 @@
 {
   "name": "sr-shield",
   "description": "공개 표준의 공격 유형을 기준으로 검토, 시나리오 판정, 방어 개발을 하는 보안 하네스",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "SeokRae"
   },

@@ -6,13 +6,13 @@ A Claude Code security plugin built on attack types from public standards. It wo
 
 ## Status
 
-v0.1.0 ships the shared threat catalog only. It has two attack types. It does not scan or fix anything by itself yet.
+v0.2.0 ships the shared threat catalog only. It has ten attack types and a map to standard IDs. It does not scan or fix anything by itself yet.
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
-| `threat-catalog` | Attack type index (T01 object level authorization, T06 SQL and NoSQL injection) and the four verdict definitions |
+| `threat-catalog` | Attack type index (T01 object level authorization, T02 function level authorization, T03 excessive data exposure and mass assignment, T04 authentication bypass and token forgery, T06 SQL and NoSQL injection, T07 command and template injection, T08 XSS, T09 SSRF, T10 path traversal and file upload, T12 hardcoded secrets and weak cryptography) and the four verdict definitions |
 
 ## Install
 

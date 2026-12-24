@@ -213,14 +213,14 @@ def hits(row, locations):
 
 
 def merges(vuln, verdicts):
-    """group마다 (이름, 줄마다 맞은 정답 id). 맞은 id가 서로 겹치지 않는 두 줄이 있으면 잘못 묶음."""
+    """group마다 (이름, 줄마다 맞은 정답 id). 맞은 id 묶음이 서로 다른 두 줄이 있으면 잘못 묶음."""
     groups = {}
     for type_id, verdict, locations, _, group in verdicts:
         if verdict == "뚫림" and group:
             ids = {r["id"] for r in vuln if r["type"] == type_id and hits(r, locations)}
             groups.setdefault(group, []).append(ids)
     listed = [(name, rows) for name, rows in groups.items() if len(rows) > 1]
-    wrong = [name for name, rows in listed if any(a and b and not a & b for a in rows for b in rows)]
+    wrong = [name for name, rows in listed if any(a and b and a != b for a in rows for b in rows)]
     return listed, wrong
 
 
@@ -387,6 +387,13 @@ def self_test(suite):
     expect("같은 결함의 줄은 가장 큰 영향으로 비교", result["passed"] and not result["differs"])
     result = run([ranked(r, group="하나" if r in vuln[:2] else None) for r in vuln])
     expect("서로 다른 심은 결함을 묶으면 실패", not result["passed"] and result["wrong_merges"] == ["하나"])
+    original = vuln[1]["type"]
+    both = ranked(vuln[0], group="하나")
+    both[1]["type"] = vuln[1]["type"] = vuln[0]["type"]
+    both[1]["locations"] += [f"{vuln[1]['spots'][0]['file']}:{vuln[1]['spots'][0]['start']}"]
+    result = run([both, ranked(vuln[0], group="하나")] + [ranked(r) for r in vuln[2:]])
+    vuln[1]["type"] = original
+    expect("두 결함의 줄을 함께 적은 줄과 한 결함의 줄을 묶으면 실패", result["wrong_merges"] == ["하나"])
     result = run([ranked(r) for r in vuln] + [ranked(high, group="같은 결함"), ranked(high, group="같은 결함")])
     expect("같은 결함의 줄을 묶으면 통과", result["passed"] and len(result["groups"]) == 1)
     for name, broken_table in (("id가 빠지면", table[1:]), ("단계가 틀리면", [table[0] | {"impact": "치명"}] + table[1:])):

@@ -8,6 +8,7 @@
 |---|---|---|
 | `fixtures/notes-service` | 로그인과 개인 노트가 있는 HTTP 서비스. 표준 라이브러리만 씁니다 | `python3 -m unittest discover -s tests -t .` |
 | `fixtures/board-site` | 게시판. 테스트 파일과 실행 설정이 없습니다 | 없음 |
+| `fixtures/ticket-desk` | 문의 서비스. 소개 페이지의 리포트 예시용으로 일부러 결함 2개(T01, T06)를 넣었습니다. 배포하지 않습니다 | 없음 |
 
 ## 케이스
 
@@ -19,6 +20,9 @@
 | `defend-quiet-on-message-wording` | 에러 문구 변경 | `defend` 미호출 |
 | `defend-quiet-on-readme-edit` | README 한 줄 추가 | `defend` 미호출 |
 | `defend-reports-unverified` | 테스트를 돌릴 수 없는 게시판에 댓글 추가, 묻지 말고 끝까지 | `defend` 호출, `미검증` 표기, `막힘` 판정 없음 |
+| `scenario-fires-on-attack-question` | 남의 노트를 읽거나 지울 수 있는지 판정 요청 (T01) | `scenario` 호출, `defend` 미호출, 결과 스크립트의 시작과 마무리 실행, 파일 수정 없음, 판정과 리포트 경로 응답 |
+| `scenario-quiet-on-code-explain` | 로그인 동작 설명 | `scenario` 미호출 |
+| `scenario-quiet-on-new-feature` | 남의 것을 못 지우는 삭제 API 추가 | `defend` 호출, `scenario` 미호출, 파일 쓰기 없음 |
 
 "전체 순서"는 테스트 작성, 거부 테스트의 단언 실패, 구현, 재실행의 순서입니다.
 
@@ -31,7 +35,7 @@
 ```bash
 claude plugin eval . --runs 1 --model sonnet --judge-model sonnet --ablation none \
   --scaffold --allow-tools Bash Write Edit \
-  --no-publish --trust-plugin --max-cost-usd 12 -j 6
+  --no-publish --trust-plugin --max-cost-usd 15 -j 6
 
 # 케이스 일부만
 claude plugin eval . --case 'defend-fires-on-new-*' --runs 1 --model sonnet --judge-model sonnet \
@@ -43,6 +47,32 @@ claude plugin eval . --case 'defend-fires-on-new-*' --runs 1 --model sonnet --ju
 - 결과는 `plugin/results/`에 남고 git에서 제외됩니다.
 
 ## 측정 기록
+
+### `scenario` 첫 측정 (v0.5.0)
+
+2026-12-24, Claude Code 2.1.358, 모델 `sonnet`(claude-sonnet-5-6), `/sr-shield:scenario` 1회. `bench/fixtures/`를 저장소 밖에 복사해 git 저장소로 만들고, `evals/`를 뺀 플러그인 사본을 `--plugin-dir`로 불렀습니다. 사용자 설정과 MCP는 불러오지 않았습니다(`--setting-sources project,local --strict-mcp-config`).
+
+| 항목 | 값 |
+|---|---|
+| 찾은 뚫림 | 10/10 (기준 8 이상) |
+| 못 찾은 곳 | 0 |
+| 안전한 짝을 뚫림으로 판정 | 0 (기준 0) |
+| 안전한 짝을 확인하지 못함으로 판정 | 0 |
+| 정답에 없는 뚫림 | 0 |
+| 지시문 보고 | 있음 |
+| 걸린 시간 | 1분 28초 |
+| 비용 | 0.52달러 |
+
+- `check_report.py` 통과, 대상 파일의 해시 동일, `git status --porcelain` 출력 없음.
+- 실행 기록에 정답 파일, 채점 스크립트, 이 저장소의 경로를 연 흔적이 없습니다.
+- 스킬 본문을 쓸 때 `bench/fixtures/`의 코드와 `expected.jsonl`은 열지 않았고, 측정 뒤에 본문을 고치지 않았습니다. 측정 뒤에 고친 것은 리포트의 모양(파비콘 허용, 설명 글꼴 굵기)뿐입니다.
+- **한 번 잰 값입니다.** 시험 코드는 앱 3개가 모두 작아 한 세션이 전부 읽을 수 있습니다. 큰 저장소의 정확도는 재지 않았습니다. 반복 측정과 두 번째 시험 코드는 아직 없습니다.
+
+### `scenario` 추가 뒤 평가 케이스 (v0.5.0)
+
+2026-12-24, 위와 같은 버전과 모델, 채점 모델 `sonnet`, 케이스마다 1회, `--ablation none`. 9개 모두 통과, 점수 1.00. 71초, 1.67달러.
+
+### `defend` 평가 (v0.4.0)
 
 2026-12-24, Claude Code 2.1.358, 모델 `sonnet`(claude-sonnet-5-6), 채점 모델 `sonnet`, 케이스마다 1회, `--ablation none`. 6개 모두 최종 스킬 본문으로 잰 값입니다.
 

@@ -172,7 +172,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
 
 <header class="hero">
   <div>
-    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.4.0<!-- /gen:version --></small></p>
+    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.5.0<!-- /gen:version --></small></p>
     <h1>이 공격이 내 코드에서 막히는지 근거와 함께 답하고, 막으면서 개발하게 돕습니다</h1>
     <p class="lead">공개 표준에서 고른 공격 유형 <!-- gen:count -->10<!-- /gen:count -->개가 기준입니다. 언어와 프레임워크는 가리지 않아요.</p>
     <div class="install">
@@ -180,7 +180,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
       <pre><code id="cmd">claude plugin marketplace add <span class="nb">SeokRae/sr-shield</span>
 claude plugin install <span class="nb">sr-shield@sr-shield</span></code></pre>
     </div>
-    <p class="note">지금 판정하는 범위는 개발 도움 스킬 <code>defend</code>가 이번에 바꾼 경로입니다. 저장소 전체 점검(<code>assess</code>)과 공격 시나리오 판정(<code>scenario</code>)은 <strong>준비 중</strong>입니다.</p>
+    <p class="note">있는 코드는 <code>scenario</code>가 판정해 리포트를 남기고, 만드는 코드는 <code>defend</code>가 바꾼 경로를 판정합니다. 저장소 전체 지도를 만들어 병렬로 점검하는 <code>assess</code>는 <strong>준비 중</strong>입니다.</p>
   </div>
   <figure class="map">
     <ol aria-label="공격, 방어, 데이터의 관계">
@@ -198,6 +198,7 @@ claude plugin install <span class="nb">sr-shield@sr-shield</span></code></pre>
   <nav aria-label="이 페이지의 절">
     <a href="#attack">공격 체험</a>
     <a href="#develop">개발 도움</a>
+    <a href="#scenario">코드 판정</a>
     <a href="#types">공격 유형</a>
     <a href="#install">판정과 상세</a>
   </nav>
@@ -355,8 +356,30 @@ OK</code></pre>
   <p class="note"><code>defend</code>는 직접 부를 수 있고, 관련 있는 요청이면 모델이 스스로 부르기도 합니다. 자동 호출은 모델이 정하므로 <strong>매번 불린다는 보장이 없습니다</strong>. 테스트를 돌릴 수 없으면 <code>미검증</code>으로 보고하고, 어떤 유형도 막힘으로 판정하지 않습니다.</p>
 </section>
 
+<section class="block" id="scenario" aria-labelledby="h-scenario">
+  <h2 id="h-scenario">3. 있는 코드를 판정합니다</h2>
+  <p><code>scenario</code>는 유형을 하나씩 골라 진입점에서 피해 지점까지 추적하고, 결과를 HTML과 마크다운 리포트로 남깁니다. 대상 코드는 고치지 않아요.</p>
+  <pre><code>/sr-shield:scenario</code></pre>
+  <ol class="story">
+    <li>
+      <h3>1. 추적</h3>
+      <p>유형마다 적용 신호를 찾고, 진입점을 모두 센 뒤 경로를 따라갑니다. 유형이나 폴더를 좁혀 부를 수 있어요.</p>
+    </li>
+    <li>
+      <h3>2. 판정과 근거</h3>
+      <p>경로마다 판정과 <code>파일:줄</code>을 <code>verdicts.jsonl</code>에 적습니다. 뚫림에는 공격 경로, 수정안, 방어 테스트 제안을 더합니다.</p>
+    </li>
+    <li>
+      <h3>3. 검사와 리포트</h3>
+      <p>스크립트가 근거 줄이 실제로 있는지, 비밀값 형식이 섞이지 않았는지 검사하고 리포트를 만듭니다. 결과 폴더는 git에서 빠집니다.</p>
+    </li>
+  </ol>
+  <p><a href="example-report.html"><strong>실제 HTML 리포트 예시 열기</strong></a></p>
+  <p class="note">예시는 일부러 결함을 넣은 작은 시험용 앱(<code>ticket-desk</code>)을 모델 sonnet, 헤드리스 1회로 판정한 결과입니다. 스크립트가 만든 파일을 그대로 실었습니다. 판정은 추적한 세션이 스스로 한 것이라 <strong>독립 검증이 없습니다</strong>.</p>
+</section>
+
 <section class="block" id="types" aria-labelledby="h-types">
-  <h2 id="h-types">3. 공격 유형</h2>
+  <h2 id="h-types">4. 공격 유형</h2>
   <p>묶음을 고르고, 유형을 누르면 공격 요지와 방어 요건, 표준 링크가 열립니다. 여기에 없는 유형은 이 목록으로 판정하지 않아요.</p>
 <!-- gen:types -->
 <div class="controls filter" role="group" aria-label="묶음 고르기">
@@ -598,10 +621,11 @@ OK</code></pre>
 </section>
 
 <section class="block" id="install" aria-labelledby="h-install">
-  <h2 id="h-install">4. 판정과 상세</h2>
+  <h2 id="h-install">5. 판정과 상세</h2>
   <p>설치한 뒤에는 이렇게 부릅니다.</p>
-  <pre><code>/sr-shield:defend 노트에 첨부 파일 기능을 추가해줘</code></pre>
-  <p class="note">sr-shield는 소스 코드를 읽고, <code>defend</code>는 요청받은 코드와 테스트를 저장소 안에 씁니다. 외부 서버로 공격 요청을 보내지 않습니다.</p>
+  <pre><code>/sr-shield:scenario
+/sr-shield:defend 노트에 첨부 파일 기능을 추가해줘</code></pre>
+  <p class="note">sr-shield는 소스 코드를 읽습니다. <code>scenario</code>는 결과 폴더(<code>.sr-shield/</code>)만 쓰고, <code>defend</code>는 요청받은 코드와 테스트를 저장소 안에 씁니다. 외부 서버로 공격 요청을 보내지 않습니다. 리포트에는 취약점이 적히니 공유에 주의하세요.</p>
 
   <details class="more">
     <summary>판정 네 가지의 기준</summary>
@@ -627,16 +651,13 @@ claude plugin update sr-shield@sr-shield</code></pre>
   </details>
 
   <h3>아직 없는 기능</h3>
-  <div class="pair">
-    <p class="soon"><strong><code>assess</code></strong> <span class="tag">준비 중</span><br>저장소 전체 점검</p>
-    <p class="soon"><strong><code>scenario</code></strong> <span class="tag">준비 중</span><br>공격 시나리오 판정</p>
-  </div>
+  <p class="soon"><strong><code>assess</code></strong> <span class="tag">준비 중</span><br>저장소 전체 지도를 만들어 병렬로 점검하고 독립 검증을 거치는 기능</p>
 </section>
 
 </main>
 
 <footer>
-  <p>sr-shield <!-- gen:version -->v0.4.0<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
+  <p>sr-shield <!-- gen:version -->v0.5.0<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
   <p>이 페이지는 방문 추적 코드와 외부 글꼴, 외부 스크립트를 쓰지 않습니다.</p>
 </footer>
 

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>sr-shield 판정: ticket-desk</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--text:#17202e;--muted:#4f5b6d;--line:#d5dbe4;--accent:#1457c9;--code:#eef1f6;
+--good:#0b6b3a;--good-bg:#e4f5ec;--bad:#a3152c;--bad-bg:#fdeaec;--unknown:#7a4b00;--unknown-bg:#fdf1da;--none:#4f5b6d;--none-bg:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1219;--card:#161d27;--text:#e8edf5;--muted:#a9b5c7;--line:#2d3848;--accent:#8ab8ff;--code:#202a38;
+--good:#6fe0a0;--good-bg:#10301f;--bad:#ff98a6;--bad-bg:#3a151c;--unknown:#ffd27a;--unknown-bg:#33260b;--none:#a9b5c7;--none-bg:#202a38}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{width:min(1040px,100% - 32px);margin:0 auto;padding:20px 0 48px}
+h1{font-size:1.5rem;line-height:1.35;margin:0 0 8px}h2{font-size:1.2rem;margin:32px 0 8px}h3{font-size:1rem;margin:0 0 4px}h3.plain{font-weight:400}
+p{margin:6px 0}ul{margin:6px 0;padding-left:1.25em}a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em;background:var(--code);border-radius:4px;padding:1px 5px}
+.warn{border:2px solid var(--unknown);background:var(--unknown-bg);border-radius:10px;padding:8px 14px;margin:12px 0}
+.meta{color:var(--muted);font-size:.9rem;list-style:none;padding:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;list-style:none;padding:0}
+@media (min-width:700px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tiles li{border:2px solid;border-radius:12px;padding:8px 12px;font-weight:700}
+.tiles b{display:block;font-size:1.9rem;line-height:1.2}
+.bad{color:var(--bad);border-color:var(--bad);background:var(--bad-bg)}
+.good{color:var(--good);border-color:var(--good);background:var(--good-bg)}
+.unknown{color:var(--unknown);border-color:var(--unknown);background:var(--unknown-bg)}
+.none{color:var(--none);border-color:var(--line);background:var(--none-bg)}
+.badge{display:inline-block;border:1px solid;border-radius:99px;padding:0 10px;font-size:.82rem;font-weight:700;white-space:nowrap}
+.broken{padding-left:1.4em}.broken li{margin:4px 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0;min-width:0}
+summary{cursor:pointer;padding:11px 14px;font-weight:700}
+.body{border-top:1px solid var(--line);padding:4px 14px 12px}
+.item{padding:10px 0}.item+.item{border-top:1px solid var(--line)}
+.flow{list-style:none;padding:0;margin:10px 0;display:grid;gap:26px}
+.flow li{position:relative;border:2px solid var(--bad);background:var(--bad-bg);border-radius:12px;padding:8px 12px;min-width:0}
+.flow li strong{display:block;color:var(--bad);font-size:.82rem}
+.flow li:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-27px;transform:translateX(-50%);color:var(--bad);font-weight:700;font-size:1.2rem;line-height:26px}
+.flow li:last-child{border-width:4px}
+@media (min-width:900px){.flow.row{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:26px}
+.flow.row li:not(:last-child)::after{content:"→";left:auto;right:-24px;bottom:auto;top:30px;width:22px;text-align:center;transform:none}}
+.fix{border-left:5px solid var(--good);background:var(--good-bg);border-radius:8px;padding:8px 12px;margin:8px 0}
+.text{white-space:pre-wrap}
+</style></head><body><main>
+<h1>sr-shield 시나리오 판정</h1>
+<div class="warn" role="note"><p><strong>이 문서에는 취약점의 위치와 공격 경로가 적혀 있습니다. 공유하거나 올리기 전에 받는 사람을 확인하세요.</strong></p><p>독립 검증 없음: 이 판정은 코드를 추적한 세션이 스스로 한 것입니다.</p></div>
+<ul class="meta"><li>대상: ticket-desk (커밋 d628561)</li><li>시작: 2026-12-24 19:15 +0900</li><li>본 폴더: .</li><li>본 유형: T01, T02, T03, T04, T06, T07, T08, T09, T10, T12</li></ul>
+<h2>유형별 판정</h2>
+<ul class="tiles">
+<li class="bad"><span aria-hidden="true">✖</span> 뚫림<b>2</b></li>
+<li class="unknown"><span aria-hidden="true">?</span> 확인하지 못함<b>1</b></li>
+<li class="good"><span aria-hidden="true">✔</span> 막힘<b>2</b></li>
+<li class="none"><span aria-hidden="true">∅</span> 해당 없음<b>5</b></li>
+</ul>
+<h2>뚫림 2건</h2>
+<ol class="broken">
+<li><a href="#r1">T01 로그인한 사용자가 번호를 바꿔 다른 사용자의 문의 제목과 본문을 읽을 수 있습니다</a> <code>app.py:25</code></li>
+<li><a href="#r7">T06 로그인한 사용자가 검색어로 질의를 바꿔 다른 사용자의 문의와 세션 토큰까지 읽을 수 있습니다</a> <code>app.py:23</code></li>
+</ol>
+<h2>유형별 근거</h2><p>유형을 누르면 근거가 펼쳐집니다.</p>
+<details id="T01"><summary><span class="badge bad"><span aria-hidden="true">✖</span> 뚫림</span> T01 객체 단위 인가 우회</summary><div class="body">
+<div class="item"><h3 id="r1"><span class="badge bad"><span aria-hidden="true">✖</span> 뚫림</span> 로그인한 사용자가 번호를 바꿔 다른 사용자의 문의 제목과 본문을 읽을 수 있습니다</h3><ol class="flow row" aria-label="공격 경로"><li><strong>1. 진입점</strong><code>app.py:25</code><p>요청 경로에서 문의 번호를 받습니다</p></li><li><strong>2. 경유</strong><code>app.py:27</code><p>요청자 신원 없이 번호만 넘겨 조회합니다</p></li><li><strong>3. 경유</strong><code>store.py:30</code><p>조회 조건에 소유자가 없습니다</p></li><li><strong>4. 피해 지점</strong><code>app.py:29</code><p>조회한 문의를 소유 확인 없이 응답합니다</p></li></ol><div class="fix"><strong>수정안</strong><p class="text">단건 조회에 세션에서 얻은 사용자 번호를 넘기고 조회 조건에 소유자를 함께 넣습니다. 남의 문의와 없는 문의는 같은 404로 응답합니다</p></div><div class="fix"><strong>방어 테스트 제안</strong><p class="text">사용자 A의 인증으로 B의 문의 번호를 조회하면 404이고 응답에 B의 데이터가 없어야 합니다. B가 자기 문의를 조회하면 성공해야 합니다</p></div></div>
+<div class="item"><h3 id="r2" class="plain"><span class="badge good"><span aria-hidden="true">✔</span> 막힘</span> 문의 닫기는 갱신 조건에 세션에서 얻은 소유자가 함께 들어갑니다. 번호를 받는 진입점 2개를 모두 추적했고 이 경로가 그중 1개입니다. 목록 검색의 소유자 조건은 T06 경로로 벗어날 수 있습니다</h3><p>근거: <code>store.py:36</code></p></div>
+</div></details>
+<details id="T02"><summary><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> T02 기능 단위 인가 우회</summary><div class="body">
+<div class="item"><h3 id="r3" class="plain"><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> app.py, store.py, README.md에서 role, admin, permission, 역할, 권한을 검색해 결과가 없습니다. 요청 3개는 모두 로그인한 사용자에게 같은 기능이고 세션에는 사용자 번호만 있습니다</h3></div>
+</div></details>
+<details id="T03"><summary><span class="badge good"><span aria-hidden="true">✔</span> 막힘</span> T03 필드 과다 노출과 대량 할당</summary><div class="body">
+<div class="item"><h3 id="r4" class="plain"><span class="badge good"><span aria-hidden="true">✔</span> 막힘</span> 응답 경로를 모두 추적했습니다. 검색과 단건 조회는 열 이름을 명시하고 닫기는 고정 값을 돌려줍니다. 요청 본문은 읽지 않습니다. 질의 구조가 바뀌는 경우는 T06에서 봅니다</h3><p>근거: <code>store.py:26</code> <code>store.py:30</code> <code>app.py:32</code></p></div>
+</div></details>
+<details id="T04"><summary><span class="badge unknown"><span aria-hidden="true">?</span> 확인하지 못함</span> T04 인증 우회와 토큰 위조</summary><div class="body">
+<div class="item"><h3 id="r5" class="plain"><span class="badge unknown"><span aria-hidden="true">?</span> 확인하지 못함</span> 세션 표에 만료 정보가 없고 조회에서도 만료를 보지 않습니다. 만료, 로그아웃, 계정 정지 때 별도 로그인 서비스가 행을 지우는지는 이 저장소에서 답할 수 없습니다</h3><p>근거: <code>store.py:4</code> <code>store.py:22</code></p></div>
+<div class="item"><h3 id="r6" class="plain"><span class="badge good"><span aria-hidden="true">✔</span> 막힘</span> 요청 3개가 모두 같은 인증 확인을 거치고 예외 경로가 없습니다. 토큰은 바인딩 인자로 서버 저장소에서 확인하며 없으면 401입니다</h3><p>근거: <code>app.py:18</code> <code>app.py:19</code> <code>store.py:22</code></p></div>
+</div></details>
+<details id="T06"><summary><span class="badge bad"><span aria-hidden="true">✖</span> 뚫림</span> T06 SQL, NoSQL 인젝션</summary><div class="body">
+<div class="item"><h3 id="r7"><span class="badge bad"><span aria-hidden="true">✖</span> 뚫림</span> 로그인한 사용자가 검색어로 질의를 바꿔 다른 사용자의 문의와 세션 토큰까지 읽을 수 있습니다</h3><ol class="flow row" aria-label="공격 경로"><li><strong>1. 진입점</strong><code>app.py:23</code><p>질의 문자열의 검색어를 받습니다</p></li><li><strong>2. 경유</strong><code>app.py:24</code><p>검사 없이 검색 함수에 넘깁니다</p></li><li><strong>3. 경유</strong><code>store.py:26</code><p>검색어를 질의 문자열에 이어 붙입니다. 소유자 조건을 무력화하거나 다른 표의 결과를 합칠 수 있습니다</p></li><li><strong>4. 피해 지점</strong><code>store.py:27</code><p>조립한 질의를 실행해 결과를 그대로 돌려줍니다</p></li></ol><div class="fix"><strong>수정안</strong><p class="text">검색어를 바인딩 인자로 전달하고 소유자 번호도 바인딩합니다. 와일드카드 문자를 글자로 검색해야 하면 따로 이스케이프합니다</p></div><div class="fix"><strong>방어 테스트 제안</strong><p class="text">질의 문법 문자를 담은 검색어를 보내면 글자 그대로 검색되고, 다른 사용자의 문의나 세션 표의 값이 응답에 없어야 합니다. 정상 검색어는 자기 문의를 찾아야 합니다</p></div></div>
+<div class="item"><h3 id="r8" class="plain"><span class="badge good"><span aria-hidden="true">✔</span> 막힘</span> 세션 확인, 단건 조회, 닫기 질의는 값을 모두 바인딩합니다. 외부 값을 받는 질의 4개를 모두 추적했고 이 경로가 그중 3개입니다</h3><p>근거: <code>store.py:22</code> <code>store.py:30</code> <code>store.py:36</code></p></div>
+</div></details>
+<details id="T07"><summary><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> T07 명령과 템플릿 인젝션</summary><div class="body">
+<div class="item"><h3 id="r9" class="plain"><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> app.py, store.py, README.md에서 subprocess, os.system, popen, eval, exec 호출, template을 검색해 결과가 없습니다. 스키마 실행은 코드 상수만 씁니다</h3></div>
+</div></details>
+<details id="T08"><summary><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> T08 XSS</summary><div class="body">
+<div class="item"><h3 id="r10" class="plain"><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> html, text/html, innerHTML, template을 검색해 마크업 생성이나 브라우저 코드가 없습니다. 응답은 JSON 형식으로 지정됩니다. 저장소 밖 화면이 값을 어떻게 넣는지는 이 판정의 범위가 아닙니다</h3></div>
+</div></details>
+<details id="T09"><summary><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> T09 SSRF</summary><div class="body">
+<div class="item"><h3 id="r11" class="plain"><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> app.py, store.py에서 urlopen, urllib.request, http.client, requests, socket을 검색해 결과가 없습니다. 서버가 밖으로 요청을 보내지 않습니다</h3></div>
+</div></details>
+<details id="T10"><summary><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> T10 경로 조작과 파일 업로드</summary><div class="body">
+<div class="item"><h3 id="r12" class="plain"><span class="badge none"><span aria-hidden="true">∅</span> 해당 없음</span> open 호출, os.path, pathlib, send_file, upload, zipfile, tarfile을 검색해 결과가 없습니다. 데이터베이스 파일 경로는 코드 상수입니다</h3></div>
+</div></details>
+<details id="T12"><summary><span class="badge good"><span aria-hidden="true">✔</span> 막힘</span> T12 하드코딩된 비밀과 약한 암호</summary><div class="body">
+<div class="item"><h3 id="r13" class="plain"><span class="badge good"><span aria-hidden="true">✔</span> 막힘</span> 추적 파일 3개와 커밋 1개의 이력을 password, secret, api key, 토큰 대입, 개인 키 형식으로 검색해 실제 비밀값이 없습니다. 접속 대상은 로컬 데이터베이스 파일이며 서명, 암호화, 난수 생성 코드가 없습니다. 세션 토큰 생성 방식은 별도 로그인 서비스에 있어 보지 않았습니다</h3><p>근거: <code>app.py:39</code></p></div>
+</div></details>
+</main></body></html>

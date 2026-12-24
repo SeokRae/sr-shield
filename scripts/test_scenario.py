@@ -283,6 +283,58 @@ class ScenarioScripts(unittest.TestCase):
         self.write(run_dir, self.rows() + [{"type": "T08", "verdict": "막힘", "locations": ["conf.py:1"], "note": "n"}])
         self.assertIn("범위 밖의 유형", self.script("check_report.py", str(run_dir), code=1))
 
+    def reviewed(self, result, **change):
+        rows = self.rows(**change)
+        review = {"result": result, "note": HOSTILE_TEXT}
+        if result == "반박함":
+            rows[0].update(verdict="막힘", note="검증에서 반박")
+            review.update(locations=["app.py:6"], evidence={"app.py:6": "check(value)"})
+        rows[0]["review"] = review
+        return rows
+
+    def test_refuted_claim_stays_in_report_with_blocking_line(self):
+        run_dir = self.finished()
+        self.write(run_dir, self.reviewed("반박함"))
+        out = self.script("runs.py", "finish", str(run_dir))
+        self.assertIn("뚫림 경로: 0건", out)
+        self.assertIn("반박함 1", out)
+        for name in ("report.md", "report.html"):
+            text = (run_dir / name).read_text(encoding="utf-8")
+            for part in ("검증에서 반박한 지적 1건", "반박한 주장", "app.py:6"):
+                self.assertIn(part, text)
+            self.assertNotIn("독립 검증 없음", text)
+            self.assertNotIn("<script", text)
+
+    def test_refutation_needs_a_real_blocking_line(self):
+        run_dir = self.finished()
+        for change in ({"locations": []}, {"evidence": {}}, {"evidence": {"app.py:6": "not in that line"}},
+                       {"locations": ["app.py:99"]}, {"note": " "}):
+            with self.subTest(change):
+                rows = self.reviewed("반박함")
+                rows[0]["review"].update(change)
+                self.write(run_dir, rows)
+                self.script("check_report.py", str(run_dir), code=1)
+
+    def test_review_and_verdict_must_agree(self):
+        run_dir = self.finished()
+        refuted_but_broken = self.reviewed("반박함")
+        refuted_but_broken[0]["verdict"] = "뚫림"
+        upheld_but_blocked = self.reviewed("반박하지 못함")
+        upheld_but_blocked[0].update(verdict="막힘", note="n")
+        for rows in (refuted_but_broken, upheld_but_blocked, self.reviewed("아마 아님")):
+            self.write(run_dir, rows)
+            self.script("check_report.py", str(run_dir), code=1)
+
+    def test_report_says_how_far_review_went(self):
+        run_dir = self.finished()
+        self.assertIn("독립 검증 없음", (run_dir / "report.md").read_text(encoding="utf-8"))
+        self.write(run_dir, self.reviewed("판단할 수 없음"))
+        self.script("runs.py", "finish", str(run_dir))
+        for name in ("report.md", "report.html"):
+            self.assertIn("(검증: 판단할 수 없음)", (run_dir / name).read_text(encoding="utf-8"))
+        self.write(run_dir, self.reviewed("반박하지 못함") + self.rows()[:1])
+        self.assertIn("검증하지 않음 1", self.script("runs.py", "finish", str(run_dir)))
+
     def test_tracked_store_goes_outside(self):
         (self.root / ".sr-shield").mkdir()
         (self.root / ".sr-shield" / "old").write_text("x", encoding="utf-8")

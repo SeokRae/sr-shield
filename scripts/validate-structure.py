@@ -87,6 +87,23 @@ def check_manifest_skills(names):
             errors.append(f"SKILL.md 없음: skills/{n}/")
 
 
+def check_agents():
+    files = sorted((ROOT / "agents").glob("*.md"))
+    for name in ("path-tracer", "verdict-verifier"):
+        if ROOT / "agents" / f"{name}.md" not in files:
+            errors.append(f"에이전트 파일 없음: agents/{name}.md")
+    for path in files:
+        head = path.read_text(encoding="utf-8").split("---")[1]
+        fields = dict(line.split(":", 1) for line in head.splitlines() if ":" in line)
+        if fields.get("name", "").strip() != path.stem:
+            errors.append(f"에이전트의 name이 파일 이름과 다름: {path.name}")
+        if fields.get("tools", "").strip() != "Read, Grep, Glob":
+            errors.append(f"에이전트의 tools는 'Read, Grep, Glob'이어야 합니다: {path.name}")
+        for key in ("hooks", "permissionMode", "mcpServers"):
+            if key in fields:
+                errors.append(f"플러그인 에이전트에서 무시되는 필드: {path.name} → {key}")
+
+
 def check_readme_tables(names):
     row = re.compile(r"^\|\s*`([a-z0-9-]+)`", re.M)
     for readme in ("README.md", "README.ko.md"):
@@ -254,6 +271,7 @@ def main():
     names = skill_names()
     check_versions()
     check_manifest_skills(names)
+    check_agents()
     check_readme_tables(names)
     check_links()
     check_type_sections()

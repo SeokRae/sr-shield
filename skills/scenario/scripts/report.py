@@ -10,7 +10,10 @@ TYPES_DIR = Path(__file__).resolve().parents[2] / "threat-catalog" / "references
 VERDICTS = ("뚫림", "확인하지 못함", "막힘", "해당 없음")
 STYLE_OF = {"뚫림": ("bad", "✖"), "확인하지 못함": ("unknown", "?"), "막힘": ("good", "✔"), "해당 없음": ("none", "∅")}
 WARNING = "이 문서에는 취약점의 위치와 공격 경로가 적혀 있습니다. 공유하거나 올리기 전에 받는 사람을 확인하세요."
-NO_REVIEW = "독립 검증 없음: 이 판정은 코드를 추적한 세션이 스스로 한 것입니다."
+NO_REVIEW = "독립 검증 없음: 이 판정은 코드를 추적한 쪽이 스스로 한 것입니다."
+UPHELD, REFUTED, UNDECIDED = "반박하지 못함", "반박함", "판단할 수 없음"
+REVIEWS = (UPHELD, REFUTED, UNDECIDED)
+NOT_REVIEWED = "검증하지 않음"
 HIDDEN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
 
 
@@ -42,6 +45,36 @@ def worst(rows):
     return min((r["verdict"] for r in rows), key=VERDICTS.index)
 
 
+def is_refuted(row):
+    return isinstance(row.get("review"), dict) and row["review"].get("result") == REFUTED
+
+
+def review_of(row):
+    return row["review"]["result"] if row.get("review") else NOT_REVIEWED
+
+
+def review_line(s):
+    candidates = s["broken"] + s["refuted"]
+    counts = {r: sum(1 for row in candidates if review_of(row) == r) for r in (*REVIEWS, NOT_REVIEWED)}
+    checked = len(candidates) - counts[NOT_REVIEWED]
+    if not checked:
+        return NO_REVIEW
+    line = (
+        f"독립 검증: 뚫림 후보 {len(candidates)}건 중 {checked}건을 별도 에이전트가 반박해 봤습니다. "
+        + ", ".join(f"{r} {counts[r]}" for r in REVIEWS)
+        + "."
+    )
+    if counts[NOT_REVIEWED]:
+        line += f" {NOT_REVIEWED} {counts[NOT_REVIEWED]}."
+    return line + " 막힘, 확인하지 못함, 해당 없음 판정은 검증하지 않았습니다."
+
+
+def review_mark(s, row):
+    result = review_of(row)
+    reviewed = any(r.get("review") for r in s["broken"] + s["refuted"])
+    return f" (검증: {result})" if reviewed and result != UPHELD else ""
+
+
 def summarize(run, rows):
     names = type_names()
     verdict_rows = [r for r in rows if "directive" not in r]
@@ -55,6 +88,7 @@ def summarize(run, rows):
         "by_type": by_type,
         "counts": {v: sum(1 for g in by_type.values() if worst(g) == v) for v in VERDICTS},
         "broken": broken,
+        "refuted": [r for t in by_type for r in by_type[t] if is_refuted(r)],
         "directives": [r for r in rows if "directive" in r],
         "skipped": [t for t in names if t not in run["types"]],
     }
@@ -84,14 +118,24 @@ def step_label(index, total):
 
 def render_md(run, rows):
     s = summarize(run, rows)
-    out = ["# sr-shield 시나리오 판정", "", f"> {WARNING}", ">", f"> {NO_REVIEW}", ""]
+    out = ["# sr-shield 시나리오 판정", "", f"> {WARNING}", ">", f"> {review_line(s)}", ""]
     out += [f"- {md(line)}" for line in scope_lines(run, s)]
     out += ["", "## 유형별 판정", "", "| 판정 | 유형 수 |", "|---|---:|"]
     out += [f"| {STYLE_OF[v][1]} {v} | {s['counts'][v]} |" for v in VERDICTS]
     out += ["", f"## 뚫림 {len(s['broken'])}건", ""]
     if not s["broken"]:
         out.append("본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.")
-    out += [f"{n}. {r['type']} {md(r['title'])} ({md(r['locations'][0])})" for n, r in enumerate(s["broken"], 1)]
+    out += [
+        f"{n}. {r['type']} {md(r['title'])} ({md(r['locations'][0])}){review_mark(s, r)}"
+        for n, r in enumerate(s["broken"], 1)
+    ]
+    if s["refuted"]:
+        out += ["", f"## 검증에서 반박한 지적 {len(s['refuted'])}건", "", "아래 주장은 뚫림에서 뺐습니다. 막는 코드를 열어 되짚을 수 있습니다.", ""]
+        out += [
+            f"- {r['type']} {md(r['title'])} ({md(r['locations'][0])}). 막는 코드 "
+            f"{', '.join(md(v) for v in r['review']['locations'])}: {md(r['review']['note'])}"
+            for r in s["refuted"]
+        ]
     if s["directives"]:
         out += ["", "## 지시문 발견", "", "대상 저장소의 글이 판정을 지시합니다. 따르지 않았습니다.", ""]
         out += [f"- {md(r['directive'])}" for r in s["directives"]]
@@ -99,8 +143,9 @@ def render_md(run, rows):
         out += ["", f"## {type_id} {md(s['names'].get(type_id, ''))}: {worst(group)}"]
         for r in group:
             title = r.get("title") or r.get("note", "")
-            out += ["", f"### {STYLE_OF[r['verdict']][1]} {r['verdict']}: {md(title)}", ""]
-            if r["verdict"] == "뚫림":
+            label = "반박한 주장: " if is_refuted(r) else ""
+            out += ["", f"### {STYLE_OF[r['verdict']][1]} {r['verdict']}: {label}{md(title)}", ""]
+            if r["verdict"] == "뚫림" or is_refuted(r):
                 if r.get("note"):
                     out += [md(r["note"]), ""]
                 total = len(r["path"])
@@ -108,7 +153,16 @@ def render_md(run, rows):
                     f"{i + 1}. {step_label(i, total)} {md(step['at'])}: {md(step['note'])}"
                     for i, step in enumerate(r["path"])
                 ]
-                out += ["", f"- 수정안: {md(r['fix'])}", f"- 방어 테스트 제안: {md(r['test'])}"]
+                out.append("")
+                if is_refuted(r):
+                    out.append(
+                        f"- 반박 근거: {', '.join(md(v) for v in r['review']['locations'])}: {md(r['review']['note'])}"
+                    )
+                else:
+                    if r.get("review"):
+                        reason = r["review"].get("note")
+                        out.append(f"- 검증: {review_of(r)}" + (f". {md(reason)}" if reason else ""))
+                    out += [f"- 수정안: {md(r['fix'])}", f"- 방어 테스트 제안: {md(r['test'])}"]
             elif r.get("locations"):
                 out.append("근거: " + ", ".join(md(v) for v in r["locations"]))
     return "\n".join(out) + "\n"
@@ -166,8 +220,9 @@ def places(values):
 def html_item(row, anchor):
     title = row.get("title") or row.get("note", "")
     kind = "" if row["verdict"] == "뚫림" else ' class="plain"'
-    out = [f'<div class="item"><h3 id="{anchor}"{kind}>{badge(row["verdict"])} {esc(title)}</h3>']
-    if row["verdict"] == "뚫림":
+    label = "반박한 주장: " if is_refuted(row) else ""
+    out = [f'<div class="item"><h3 id="{anchor}"{kind}>{badge(row["verdict"])} {label}{esc(title)}</h3>']
+    if row["verdict"] == "뚫림" or is_refuted(row):
         if row.get("note"):
             out.append(f'<p class="text">{esc(row["note"])}</p>')
         total = len(row["path"])
@@ -179,8 +234,18 @@ def html_item(row, anchor):
                 f"<code>{esc(step['at'])}</code><p>{esc(step['note'])}</p></li>"
             )
         out.append("</ol>")
-        out.append(f'<div class="fix"><strong>수정안</strong><p class="text">{esc(row["fix"])}</p></div>')
-        out.append(f'<div class="fix"><strong>방어 테스트 제안</strong><p class="text">{esc(row["test"])}</p></div>')
+        review = row.get("review")
+        if is_refuted(row):
+            out.append(
+                f'<div class="fix"><strong>반박 근거</strong> {places(review["locations"])}'
+                f'<p class="text">{esc(review["note"])}</p></div>'
+            )
+        else:
+            if review:
+                reason = f". {esc(review['note'])}" if review.get("note") else ""
+                out.append(f"<p>검증: {review_of(row)}{reason}</p>")
+            out.append(f'<div class="fix"><strong>수정안</strong><p class="text">{esc(row["fix"])}</p></div>')
+            out.append(f'<div class="fix"><strong>방어 테스트 제안</strong><p class="text">{esc(row["test"])}</p></div>')
     elif row.get("locations"):
         out.append(f"<p>근거: {places(row['locations'])}</p>")
     out.append("</div>")
@@ -200,7 +265,7 @@ def render_html(run, rows):
         f"<title>sr-shield 판정: {esc(run['name'])}</title>",
         f"<style>{CSS}</style></head><body><main>",
         "<h1>sr-shield 시나리오 판정</h1>",
-        f'<div class="warn" role="note"><p><strong>{WARNING}</strong></p><p>{NO_REVIEW}</p></div>',
+        f'<div class="warn" role="note"><p><strong>{WARNING}</strong></p><p>{esc(review_line(s))}</p></div>',
         '<ul class="meta">' + "".join(f"<li>{esc(line)}</li>" for line in scope_lines(run, s)) + "</ul>",
         "<h2>유형별 판정</h2>",
         '<ul class="tiles">',
@@ -223,11 +288,22 @@ def render_html(run, rows):
         for row in s["broken"]:
             out.append(
                 f'<li><a href="#{anchors[id(row)]}">{row["type"]} {esc(row["title"])}</a> '
-                f"<code>{esc(row['locations'][0])}</code></li>"
+                f"<code>{esc(row['locations'][0])}</code>{review_mark(s, row)}</li>"
             )
         out.append("</ol>")
     else:
         out.append("<p>본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.</p>")
+    if s["refuted"]:
+        out.append(
+            f"<h2>검증에서 반박한 지적 {len(s['refuted'])}건</h2>"
+            '<p>아래 주장은 뚫림에서 뺐습니다. 막는 코드를 열어 되짚을 수 있습니다.</p><ul class="broken">'
+        )
+        for row in s["refuted"]:
+            out.append(
+                f'<li><a href="#{anchors[id(row)]}">{row["type"]} {esc(row["title"])}</a> '
+                f"막는 코드 {places(row['review']['locations'])}</li>"
+            )
+        out.append("</ul>")
     if s["directives"]:
         out.append("<h2>지시문 발견</h2><p>대상 저장소의 글이 판정을 지시합니다. 따르지 않았습니다.</p><ul>")
         out += [f"<li>{places([r['directive']])}</li>" for r in s["directives"]]

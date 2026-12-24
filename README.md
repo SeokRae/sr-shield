@@ -6,7 +6,7 @@ A Claude Code security plugin built on attack types from public standards. It wo
 
 ## Status
 
-v0.5.0 ships the shared threat catalog (ten attack types and a map to standard IDs), the `defend` development skill and the `scenario` verdict skill. It does not yet map a whole repository and audit it in parallel.
+v0.5.1 ships the shared threat catalog (ten attack types and a map to standard IDs), the `defend` development skill and the `scenario` verdict skill. It does not yet map a whole repository and audit it in parallel.
 
 ## Skills
 

@@ -4,7 +4,7 @@
 사용: python3 check_report.py <결과 폴더>
 종료 코드: 0 통과, 1 실패, 2 읽을 수 없음
 
-검사하는 것: 판정 값과 필수 키, 근거 파일:줄의 존재, 비밀값 형식, 리포트와 원본의 일치.
+검사하는 것: 판정 값과 필수 키, 근거 파일:줄의 존재, 그 줄에 근거 글이 있는지, 비밀값, 리포트와 원본의 일치.
 """
 import json
 import re
@@ -16,9 +16,14 @@ sys.dont_write_bytecode = True
 import report
 
 LOCATION = re.compile(r"(.+):([1-9]\d*)")
+MIN_LETTERS = 3
+MIN_QUOTE = 8
+MIN_WHOLE_LINE = 5
+SECRET_OVERLAP = 4
 OUTPUTS = ("run.json", "verdicts.jsonl", "report.md", "report.html")
+PRIVATE_KEY = "개인 키"
 SECRET_FORMATS = (
-    ("개인 키", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
+    (PRIVATE_KEY, re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY")),
     ("클라우드 접근 키", re.compile(r"(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])")),
     ("저장소 토큰", re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})")),
     ("메신저 토큰", re.compile(r"(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,}")),
@@ -29,7 +34,7 @@ SECRET_FORMATS = (
         "비밀값 대입",
         re.compile(
             r"(?i)(?:password|passwd|secret|api_?key|access_?key|private_?key|token)\w*\s*[:=]\s*"
-            r"(?:\\?[\"']|&quot;|&#x27;)[^\"'\\&\s]{6,}(?:\\?[\"']|&quot;|&#x27;)"
+            r"(?:\\?[\"']|&quot;|&#x27;)(?P<value>[^\"'\\&\s]{6,})(?:\\?[\"']|&quot;|&#x27;)"
         ),
     ),
 )
@@ -81,6 +86,61 @@ def check_location(root, value):
     return None, path
 
 
+def squeeze(text):
+    return " ".join(text.split())
+
+
+def weak_quote(quote, line):
+    """줄을 가리키지 못하는 글이면 True."""
+    size = len(quote.replace(" ", ""))
+    if sum(c.isalnum() for c in quote) < MIN_LETTERS:
+        return True
+    return size < MIN_QUOTE and not (quote == line and size >= MIN_WHOLE_LINE)
+
+
+def secret_spans(line):
+    if SECRET_NAME.search(line):
+        for match in LITERAL.finditer(line):
+            group = match.lastindex
+            if not NOT_SECRET.fullmatch(match[group]):
+                yield match.span(group)
+    for kind, pattern in SECRET_FORMATS:
+        if kind == PRIVATE_KEY:
+            continue
+        for match in pattern.finditer(line):
+            yield match.span("value") if "value" in pattern.groupindex else match.span()
+
+
+def covers_secret(quote, line):
+    for start, end in secret_spans(line):
+        need = min(SECRET_OVERLAP, end - start)
+        at = line.find(quote)
+        while at >= 0:
+            if min(end, at + len(quote)) - max(start, at) >= need:
+                return True
+            at = line.find(quote, at + 1)
+    return False
+
+
+def check_quote(path, value, quote):
+    """오류를 돌려준다. 근거 글과 코드의 글은 오류에 싣지 않는다."""
+    if not isinstance(quote, str) or not quote.strip():
+        return f"{value}의 근거 글이 evidence에 없습니다"
+    name, number = value.rsplit(":", 1)
+    lines = [squeeze(line.decode("utf-8", errors="replace")) for line in source_lines(path)]
+    line, quote = lines[int(number) - 1], squeeze(quote)
+    if quote not in line:
+        found = [str(n) for n, text in enumerate(lines, 1) if quote in text and not weak_quote(quote, text)]
+        if found:
+            return f"{value}에 근거 글이 없습니다. 이 글이 있는 줄: {', '.join(found)}"
+        return f"{value}에 근거 글이 없고, {name}의 다른 줄에도 쓸 수 있는 곳이 없습니다. 줄 번호가 보이게 다시 읽습니다"
+    if weak_quote(quote, line):
+        return f"{value}의 근거 글이 너무 짧거나 기호뿐입니다. 그 줄의 코드를 {MIN_QUOTE}자 이상 옮깁니다"
+    if covers_secret(quote, line):
+        return f"{value}의 근거 글이 비밀값으로 보이는 글에 걸칩니다. 값을 빼고 이름만 옮깁니다"
+    return None
+
+
 def filled(value):
     return isinstance(value, str) and bool(value.strip())
 
@@ -91,17 +151,26 @@ def check_data(run, rows):
     names = report.type_names()
     seen = set()
 
-    def locate(where, value):
+    def locate(where, value, evidence):
         error, path = check_location(root, value)
         if error:
             errors.append(f"{where}: {error}")
-        else:
-            cited.add(path)
+            return
+        cited.add(path)
+        error = check_quote(path, value, evidence.get(value))
+        if error:
+            errors.append(f"{where}: {error}")
 
     for number, row in rows:
         where = f"verdicts.jsonl:{number}"
+        evidence = row.get("evidence", {})
+        if not isinstance(evidence, dict):
+            errors.append(f"{where}: evidence는 '파일:줄'을 키로 쓰는 객체여야 합니다")
+            continue
         if "directive" in row:
-            locate(where, row["directive"])
+            if any(key != row["directive"] for key in evidence):
+                errors.append(f"{where}: evidence의 키는 directive의 위치여야 합니다")
+            locate(where, row["directive"], evidence)
             continue
         type_id, verdict = row.get("type"), row.get("verdict")
         if type_id not in names:
@@ -119,8 +188,10 @@ def check_data(run, rows):
             continue
         if verdict in ("뚫림", "막힘") and not locations:
             errors.append(f"{where}: {verdict}에는 locations가 필요합니다")
+        if any(key not in locations for key in evidence):
+            errors.append(f"{where}: evidence의 키는 locations에 있어야 합니다")
         for value in locations:
-            locate(where, value)
+            locate(where, value, evidence)
         if verdict != "뚫림":
             if not filled(row.get("note")):
                 errors.append(f"{where}: {verdict}에는 note가 필요합니다")

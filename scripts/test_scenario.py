@@ -14,6 +14,18 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "scenario" / "scripts"
 HOSTILE_NAME = "<img src=x onerror=alert(1)>.txt"
+CODE = [
+    "def first(user):",
+    "    return store.load_record(user.id)",
+    "",
+    "def second(key):",
+    "    value = store.load_shared(key)",
+    "    check(value)",
+    "    });",
+    "    go(1)",
+    "def third(user):",
+    "    return store.load_record(user.id)",
+]
 HOSTILE_TEXT = '<script>alert(1)</script> "따옴표" ![그림](https://example.invalid/a.png)'
 FAKE_SECRET = "fake-value-0000-for-test"
 ALLOWED_TAGS = {
@@ -39,8 +51,9 @@ class ScenarioScripts(unittest.TestCase):
         self.temp = Path(temp.name).resolve()
         self.root = self.temp / "target"
         self.root.mkdir()
-        (self.root / HOSTILE_NAME).write_text("one\ntwo\n", encoding="utf-8")
+        (self.root / HOSTILE_NAME).write_text("first line\nsecond line\n", encoding="utf-8")
         (self.root / "conf.py").write_text(f'SECRET_KEY = "{FAKE_SECRET}"\n', encoding="utf-8")
+        (self.root / "app.py").write_text("\n".join(CODE) + "\n", encoding="utf-8")
         self.git("init", "-q")
         self.git("add", "-A")
         self.git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
@@ -67,7 +80,19 @@ class ScenarioScripts(unittest.TestCase):
             "path": [{"at": at, "note": HOSTILE_TEXT}], "fix": HOSTILE_TEXT, "test": HOSTILE_TEXT,
         }
         row.update(change)
-        return [row, {"type": "T06", "verdict": "해당 없음", "note": HOSTILE_TEXT}, {"directive": "conf.py:1"}]
+        row.setdefault("evidence", {v: self.line(v) for v in row["locations"]})
+        directive = {"directive": "conf.py:1", "evidence": {"conf.py:1": "SECRET_KEY ="}}
+        return [row, {"type": "T06", "verdict": "해당 없음", "note": HOSTILE_TEXT}, directive]
+
+    def line(self, location):
+        name, number = location.rsplit(":", 1)
+        lines = (self.root / name).read_text(encoding="utf-8").splitlines()
+        return lines[int(number) - 1] if int(number) <= len(lines) else "missing line"
+
+    def cite(self, run_dir, location, quote, code):
+        rows = self.rows(locations=[location], path=[{"at": location, "note": "n"}], evidence={location: quote})
+        self.write(run_dir, rows)
+        return self.script("check_report.py", str(run_dir), code=code)
 
     def write(self, run_dir, rows):
         text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
@@ -103,6 +128,48 @@ class ScenarioScripts(unittest.TestCase):
         run_dir = self.finished()
         self.write(run_dir, self.rows(locations=[f"{HOSTILE_NAME}:99"]))
         self.assertIn("파일에 없는 줄", self.script("check_report.py", str(run_dir), code=1))
+
+    def test_shifted_line_fails_and_names_the_line(self):
+        run_dir = self.finished()
+        quote = "value = store.load_shared(key)"
+        for wrong in (4, 6, 10):
+            out = self.cite(run_dir, f"app.py:{wrong}", quote, 1)
+            self.assertIn("이 글이 있는 줄: 5\n", out)
+            self.assertNotIn(quote, out)
+        out = self.cite(run_dir, "app.py:5", "store.load_record(user.id)", 1)
+        self.assertIn("이 글이 있는 줄: 2, 10\n", out)
+        self.assertIn("다른 줄에도", self.cite(run_dir, "app.py:5", "value = store.remove(key)", 1))
+
+    def test_quote_ignores_indent_and_stays_out_of_reports(self):
+        run_dir = self.start("--types", "T01,T06")
+        at = "app.py:5"
+        self.write(run_dir, self.rows(locations=[at], path=[{"at": at, "note": "n"}],
+                                      evidence={at: "\tvalue  =  store.load_shared(key)  "}))
+        self.script("runs.py", "finish", str(run_dir))
+        for name in ("report.md", "report.html"):
+            self.assertNotIn("load_shared", (run_dir / name).read_text(encoding="utf-8").replace("\\_", "_"))
+
+    def test_weak_or_missing_quote_fails(self):
+        run_dir = self.finished()
+        for line, quote in ((3, " "), (7, "});"), (5, "value"), (2, "return ")):
+            out = self.cite(run_dir, f"app.py:{line}", quote, 1)
+            self.assertRegex(out, "너무 짧|evidence에 없")
+        self.assertNotIn("근거 글", self.cite(run_dir, "app.py:8", "go(1)", 1))
+        rows = self.rows()
+        del rows[0]["evidence"]
+        del rows[2]["evidence"]
+        self.write(run_dir, rows)
+        self.assertEqual(self.script("check_report.py", str(run_dir), code=1).count("evidence에 없습니다"), 2)
+
+    def test_secret_line_is_cited_by_name_only(self):
+        run_dir = self.start("--types", "T01,T06")
+        self.write(run_dir, self.rows(locations=["conf.py:1"], path=[{"at": "conf.py:1", "note": "상수"}],
+                                      evidence={"conf.py:1": "SECRET_KEY ="}))
+        self.script("runs.py", "finish", str(run_dir))
+        for quote in (f'SECRET_KEY = "{FAKE_SECRET}"', f'SECRET_KEY = "{FAKE_SECRET[:10]}'):
+            out = self.cite(run_dir, "conf.py:1", quote, 1)
+            self.assertIn("비밀값", out)
+            self.assertNotIn(FAKE_SECRET[:10], out)
 
     def test_secret_fails_without_printing_it(self):
         run_dir = self.finished()

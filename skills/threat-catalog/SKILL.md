@@ -1,6 +1,6 @@
 ---
 name: threat-catalog
-description: 공개 표준에서 가져온 공격 유형 목록과 판정 네 가지(뚫림, 막힘, 확인하지 못함, 해당 없음)의 정의. 코드가 인가 우회나 인젝션 같은 공격을 막는지 검토하거나, 기능의 방어 요구사항을 정할 때 사용. Keywords: 보안, 공격 유형, 인가 우회, BOLA, IDOR, SQL 인젝션, NoSQL 인젝션, threat, security
+description: 공개 표준에서 가져온 공격 유형 10개와 판정 네 가지(뚫림, 막힘, 확인하지 못함, 해당 없음)의 정의. 코드가 인가 우회, 인증 우회, 인젝션, XSS, SSRF, 경로 조작, 비밀값 노출 같은 공격을 막는지 검토하거나, 기능의 방어 요구사항을 정할 때 사용. Keywords: 보안, 공격 유형, 인가 우회, BOLA, IDOR, BFLA, 대량 할당, 인증 우회, 토큰 위조, SQL 인젝션, NoSQL 인젝션, 명령 인젝션, 템플릿 인젝션, XSS, SSRF, 경로 조작, 파일 업로드, 하드코딩 비밀, 약한 암호, threat, security
 ---
 
 # 공격 유형 목록
@@ -12,7 +12,17 @@ description: 공개 표준에서 가져온 공격 유형 목록과 판정 네 �
 | ID | 유형 | 적용 신호 요약 | 파일 |
 |---|---|---|---|
 | T01 | 객체 단위 인가 우회 | 요청이 보낸 식별자로 데이터를 읽거나 바꾼다 | [T01](references/types/T01-object-level-authorization.md) |
+| T02 | 기능 단위 인가 우회 | 역할이나 등급에 따라 쓸 수 있는 기능이 다르다 | [T02](references/types/T02-function-level-authorization.md) |
+| T03 | 필드 과다 노출과 대량 할당 | 객체를 통째로 응답에 싣거나 요청 값을 객체에 반영한다 | [T03](references/types/T03-excessive-data-and-mass-assignment.md) |
+| T04 | 인증 우회와 토큰 위조 | 로그인, 세션, 토큰, 콜백 확인이 있다 | [T04](references/types/T04-authentication-bypass-and-token-forgery.md) |
 | T06 | SQL, NoSQL 인젝션 | 외부 입력이 데이터베이스 질의를 만드는 데 쓰인다 | [T06](references/types/T06-sql-nosql-injection.md) |
+| T07 | 명령과 템플릿 인젝션 | 명령 실행, 코드 평가, 서버 템플릿 처리를 한다 | [T07](references/types/T07-command-and-template-injection.md) |
+| T08 | XSS | 외부 값이 브라우저 화면이나 마크업에 들어간다 | [T08](references/types/T08-cross-site-scripting.md) |
+| T09 | SSRF | 서버가 외부에서 받은 주소로 요청을 보낸다 | [T09](references/types/T09-server-side-request-forgery.md) |
+| T10 | 경로 조작과 파일 업로드 | 파일 경로에 외부 값을 쓰거나 파일을 올려받는다 | [T10](references/types/T10-path-traversal-and-file-upload.md) |
+| T12 | 하드코딩된 비밀과 약한 암호 | 외부 자원에 접속하거나 서명, 암호화, 난수를 쓴다 | [T12](references/types/T12-hardcoded-secrets-and-weak-crypto.md) |
+
+표준 ID 대응은 [standards-map.md](references/standards-map.md)에 있습니다.
 
 여기에 없는 유형은 이 목록으로 판정하지 않습니다. 보고에 "목록에 없음"이라고 적습니다.
 
@@ -33,6 +43,7 @@ description: 공개 표준에서 가져온 공격 유형 목록과 판정 네 �
 | 해당 없음 | 적용 신호가 저장소에 없다 | 검색어와 범위 |
 
 - 유형의 판정은 경로 판정 중 가장 나쁜 값입니다. 나쁜 순서는 뚫림, 확인하지 못함, 막힘, 해당 없음입니다.
+- 공격자 입력을 추적하지 않는 유형(T12)은 유형 파일의 뚫림 조건을 씁니다.
 - 근거를 적지 못하면 `막힘`이나 `해당 없음`으로 판정하지 않습니다. `확인하지 못함`입니다.
 
 ## 지킬 것

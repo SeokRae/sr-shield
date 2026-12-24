@@ -45,7 +45,7 @@ NOT_SECRET = re.compile(
     r"[A-Za-z]+|[A-Z0-9_]+|[a-z]+(?:_[a-z]+)+|[Xx]-[A-Za-z-]+|/.*|[a-z]+/[a-z0-9.+-]+"
     r"|(?i:.*(?:sha-?\d|md5|hmac|aes|rsa|pbkdf|utf-?8).*)"
 )
-INTERPOLATION = re.compile(r"\$\{[^{}]*\}")
+INTERPOLATION = re.compile(r"\$\{[^{}]*\}|\{[A-Za-z_][A-Za-z0-9_.]*(?:![rsa])?(?::[^{}]*)?\}")
 
 
 def secret_like(value):

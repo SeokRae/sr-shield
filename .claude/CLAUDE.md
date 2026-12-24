@@ -9,7 +9,10 @@
 .claude-plugin/{plugin.json, marketplace.json}
 .githooks/commit-msg
 .github/workflows/validate.yml
+.github/workflows/pages.yml             # main에 push하면 docs/를 GitHub Pages로 배포
 scripts/validate-structure.py
+scripts/build_page.py                   # 소개 페이지의 생성 구역을 채운다
+docs/index.html                         # 소개 페이지
 docs/sources.md                         # 표준 ID, 확인한 주소, 확인일
 skills/threat-catalog/
   SKILL.md                              # 유형 색인, 판정 정의
@@ -33,6 +36,14 @@ evals/
 - 개념만 적습니다. 특정 언어나 프레임워크의 API 이름과 설정 키는 적지 않습니다.
 - 필수 절: 공격 요지, 적용 신호, 진입점, 피해 지점, 추적 질문, 막힘으로 인정하는 근거, 흔한 오판, 방어 요건, 방어 테스트 형태
 - 새 유형은 `SKILL.md`의 유형 색인 표에도 추가합니다.
+
+## 소개 페이지
+
+- `docs/index.html`의 `<!-- gen:이름 -->` 구역은 손으로 고치지 않습니다. 유형 카드는 유형 파일과 유형 색인, 판정 설명은 `threat-catalog/SKILL.md`, 버전은 `plugin.json`에서 만듭니다.
+- 원본이나 버전을 바꾸면 `python3 scripts/build_page.py`를 실행해 함께 커밋합니다. 어긋나면 `validate-structure.py`가 실패합니다.
+- 새 유형은 `build_page.py`의 `GROUPS`에도 추가합니다.
+- 생성 구역 밖의 글(공격 경로 그림, 개발 순서 예시, 설치 명령)은 스킬의 동작이 바뀌면 손으로 고칩니다.
+- 외부 글꼴, 외부 스크립트, 방문 추적 코드를 넣지 않습니다.
 
 ## 버전과 PR
 
@@ -58,6 +69,12 @@ evals/
 python3 scripts/validate-structure.py
 claude plugin validate --strict .
 claude --plugin-dir .   # 스킬 목록에 sr-shield 스킬이 나오는지 확인
+```
+
+`docs/index.html`을 고친 PR은 로컬 서버로 페이지를 열어 확인합니다. 폭 375px과 1280px, 밝은 화면과 어두운 화면, 키보드 조작, 콘솔 오류를 봅니다.
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
 스킬의 `description`이나 본문을 고친 PR은 `evals/README.md`의 명령으로 평가 케이스도 돌립니다. 모델 비용이 들어 CI에는 넣지 않습니다.

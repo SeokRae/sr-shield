@@ -2,11 +2,11 @@
 
 A Claude Code security plugin built on attack types from public standards. It works with any language and any repository.
 
-[한국어](README.ko.md)
+[한국어](README.ko.md) | [Intro page (Korean)](https://seokrae.github.io/sr-shield/)
 
 ## Status
 
-v0.3.0 ships the shared threat catalog (ten attack types and a map to standard IDs) and the `defend` development skill. It does not audit a whole repository yet.
+v0.4.0 ships the shared threat catalog (ten attack types and a map to standard IDs) and the `defend` development skill. It does not audit a whole repository yet.
 
 ## Skills
 
@@ -49,7 +49,7 @@ claude plugin update sr-shield@sr-shield
 
 ## Scope
 
-- Reads source code only. It does not send requests to servers.
+- Reads source code. `defend` writes the code and tests you ask for inside the target repository and runs the tests locally. It does not send attack requests to external servers.
 - No standalone attack scripts or payload collections.
 
 ## License

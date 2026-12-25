@@ -172,7 +172,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--muted);f
 
 <header class="hero">
   <div>
-    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.7.0<!-- /gen:version --></small></p>
+    <p class="brand">sr-shield <small>Claude Code 플러그인 <!-- gen:version -->v0.8.0<!-- /gen:version --></small></p>
     <h1>이 공격이 내 코드에서 막히는지 근거와 함께 답하고, 막으면서 개발하게 돕습니다</h1>
     <p class="lead">공개 표준에서 고른 공격 유형 <!-- gen:count -->21<!-- /gen:count -->개가 기준입니다. 언어와 프레임워크는 가리지 않아요.</p>
     <div class="install">
@@ -367,11 +367,12 @@ OK</code></pre>
     </li>
     <li>
       <h3>2. 판정과 근거</h3>
-      <p>경로마다 판정과 <code>파일:줄</code>을 <code>verdicts.jsonl</code>에 적습니다. 뚫림에는 공격 경로, 수정안, 방어 테스트 제안을 더합니다. 근거로 적은 줄의 코드 일부가 실제 그 줄에 있는지는 스크립트가 확인합니다.</p>
+      <p>경로마다 판정과 <code>파일:줄</code>을 <code>verdicts.jsonl</code>에 적습니다. 뚫림에는 공격 경로, 수정안, 방어 테스트 제안, 영향과 그 이유를 더합니다. 근거로 적은 줄의 코드 일부가 실제 그 줄에 있는지는 스크립트가 확인합니다.</p>
     </li>
     <li>
       <h3>3. 검사와 리포트</h3>
       <p>스크립트가 근거 줄이 실제로 있는지, 비밀값 형식이 섞이지 않았는지 검사하고 리포트를 만듭니다. 결과 폴더는 git에서 빠집니다.</p>
+      <p>리포트와 마지막 응답은 영향이 큰 순서(<code>높음</code>, <code>정하지 못함</code>, <code>중간</code>, <code>낮음</code>)로 보여 줍니다. <code>낮음</code>은 리포트에서 접고 건수는 처음부터 보입니다. 영향은 모델의 판단이라 틀릴 수 있어요.</p>
     </li>
   </ol>
   <p><a href="example-report.html"><strong>실제 HTML 리포트 예시 열기</strong></a></p>
@@ -918,7 +919,7 @@ claude plugin update sr-shield@sr-shield</code></pre>
 </main>
 
 <footer>
-  <p>sr-shield <!-- gen:version -->v0.7.0<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
+  <p>sr-shield <!-- gen:version -->v0.8.0<!-- /gen:version --> | <a href="https://github.com/SeokRae/sr-shield">GitHub 저장소</a> | <a href="https://github.com/SeokRae/sr-shield/blob/main/docs/sources.md">표준 출처</a> | MIT</p>
   <p>이 페이지는 방문 추적 코드와 외부 글꼴, 외부 스크립트를 쓰지 않습니다.</p>
 </footer>
 

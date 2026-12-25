@@ -14,6 +14,9 @@ NO_REVIEW = "독립 검증 없음: 이 판정은 추적한 쪽이 스스로 한 
 UPHELD, REFUTED, UNDECIDED = "반박하지 못함", "반박함", "판단할 수 없음"
 REVIEWS = (UPHELD, REFUTED, UNDECIDED)
 NOT_REVIEWED = "검증하지 않음"
+HIGH, UNSET, MID, LOW = "높음", "정하지 못함", "중간", "낮음"
+IMPACTS = (HIGH, UNSET, MID, LOW)
+IMPACT_STYLE = {HIGH: "bad", UNSET: "unknown", MID: "unknown", LOW: "none"}
 HIDDEN = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
 
 
@@ -75,6 +78,56 @@ def review_mark(s, row):
     return f" (검증: {result})" if reviewed and result != UPHELD else ""
 
 
+def impact_of(row):
+    return row.get("impact") if row.get("impact") in IMPACTS else UNSET
+
+
+def by_impact(broken):
+    """영향 값이 있으면 큰 순서로 놓는다. 같은 영향은 유형 순서를 지킨다."""
+    if not any("impact" in row for row in broken):
+        return broken
+    return sorted(broken, key=lambda row: IMPACTS.index(impact_of(row)))
+
+
+def split_low(s):
+    """(처음부터 보이는 줄, 접는 줄). 번호는 두 목록에 이어서 붙는다."""
+    numbered = list(enumerate(s["ordered"], 1))
+    if not s["ranked"]:
+        return numbered, []
+    return (
+        [(n, r) for n, r in numbered if impact_of(r) != LOW],
+        [(n, r) for n, r in numbered if impact_of(r) == LOW],
+    )
+
+
+def count_line(s):
+    head = f"뚫림 {len(s['broken'])}건"
+    if not s["ranked"]:
+        return head
+    counts = {level: sum(1 for r in s["broken"] if impact_of(r) == level) for level in IMPACTS}
+    return head + ". 영향: " + ", ".join(f"{level} {counts[level]}" for level in IMPACTS if counts[level])
+
+
+def reply_table(s):
+    """마지막 응답에 그대로 옮기는 표. 낮음은 건수와 유형만 적되, 낮음뿐이면 표에 적는다."""
+    shown, low = split_low(s)
+    if not shown:
+        shown, low = low, []
+    reviewed = any(r.get("review") for r in s["broken"] + s["refuted"])
+    heads = (["영향"] if s["ranked"] else []) + ["번호", "유형", "뚫림", "위치 (파일:줄)"] + (["검증"] if reviewed else [])
+    out = ["| " + " | ".join(heads) + " |", "|" + "---|" * len(heads)]
+    for n, row in shown:
+        cells = [impact_of(row)] if s["ranked"] else []
+        cells += [str(n), row["type"], md(row["title"]), md(row["locations"][0])]
+        if reviewed:
+            cells.append(review_of(row))
+        out.append("| " + " | ".join(cells) + " |")
+    if low:
+        types = ", ".join(sorted({r["type"] for _, r in low}))
+        out.append(f"\n영향 낮음 {len(low)}건({types})은 리포트에서 펼쳐 봅니다.")
+    return out
+
+
 def summarize(run, rows):
     names = type_names()
     verdict_rows = [r for r in rows if "directive" not in r]
@@ -88,6 +141,8 @@ def summarize(run, rows):
         "by_type": by_type,
         "counts": {v: sum(1 for g in by_type.values() if worst(g) == v) for v in VERDICTS},
         "broken": broken,
+        "ordered": by_impact(broken),
+        "ranked": any("impact" in r for r in broken),
         "refuted": [r for t in by_type for r in by_type[t] if is_refuted(r)],
         "directives": [r for r in rows if "directive" in r],
         "skipped": [t for t in names if t not in run["types"]],
@@ -116,19 +171,33 @@ def step_label(index, total):
     return "피해 지점" if index == total - 1 else "경유"
 
 
+def md_item(s, number, row):
+    line = f"{number}. "
+    if s["ranked"]:
+        line += f"[{impact_of(row)}] "
+    line += f"{row['type']} {md(row['title'])} ({md(row['locations'][0])}){review_mark(s, row)}"
+    out = [line]
+    if row.get("impact_reason"):
+        out.append(f"   - 영향: {md(row['impact_reason'])}")
+    return out
+
+
 def render_md(run, rows):
     s = summarize(run, rows)
     out = ["# sr-shield 시나리오 판정", "", f"> {WARNING}", ">", f"> {review_line(s)}", ""]
     out += [f"- {md(line)}" for line in scope_lines(run, s)]
     out += ["", "## 유형별 판정", "", "| 판정 | 유형 수 |", "|---|---:|"]
     out += [f"| {STYLE_OF[v][1]} {v} | {s['counts'][v]} |" for v in VERDICTS]
-    out += ["", f"## 뚫림 {len(s['broken'])}건", ""]
+    out += ["", f"## {count_line(s)}", ""]
     if not s["broken"]:
         out.append("본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.")
-    out += [
-        f"{n}. {r['type']} {md(r['title'])} ({md(r['locations'][0])}){review_mark(s, r)}"
-        for n, r in enumerate(s["broken"], 1)
-    ]
+    shown, low = split_low(s)
+    out += [line for n, row in shown for line in md_item(s, n, row)]
+    if low:
+        fold = "<details>" if shown else "<details open>"
+        out += ["", fold, f"<summary>영향 낮음 {len(low)}건</summary>", ""]
+        out += [line for n, row in low for line in md_item(s, n, row)]
+        out += ["", "</details>"]
     if s["refuted"]:
         out += ["", f"## 검증에서 반박한 지적 {len(s['refuted'])}건", "", "아래 주장은 뚫림에서 뺐습니다. 막는 코드를 열어 되짚을 수 있습니다.", ""]
         out += [
@@ -159,6 +228,8 @@ def render_md(run, rows):
                         f"- 반박 근거: {', '.join(md(v) for v in r['review']['locations'])}: {md(r['review']['note'])}"
                     )
                 else:
+                    if r.get("impact"):
+                        out.append(f"- 영향 {impact_of(r)}: {md(r.get('impact_reason', ''))}")
                     if r.get("review"):
                         reason = r["review"].get("note")
                         out.append(f"- 검증: {review_of(r)}" + (f". {md(reason)}" if reason else ""))
@@ -191,7 +262,8 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em;bac
 .unknown{color:var(--unknown);border-color:var(--unknown);background:var(--unknown-bg)}
 .none{color:var(--none);border-color:var(--line);background:var(--none-bg)}
 .badge{display:inline-block;border:1px solid;border-radius:99px;padding:0 10px;font-size:.82rem;font-weight:700;white-space:nowrap}
-.broken{padding-left:1.4em}.broken li{margin:4px 0}
+.broken{padding-left:1.4em}.broken li{margin:8px 0}.broken p{margin:2px 0}
+.why{color:var(--muted);font-size:.9rem}
 details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0;min-width:0}
 summary{cursor:pointer;padding:11px 14px;font-weight:700}
 .body{border-top:1px solid var(--line);padding:4px 14px 12px}
@@ -217,6 +289,23 @@ def places(values):
     return " ".join(f"<code>{esc(v)}</code>" for v in values)
 
 
+def impact_badge(row):
+    level = impact_of(row)
+    return f'<span class="badge {IMPACT_STYLE[level]}">영향 {level}</span>'
+
+
+def html_entry(s, number, row, anchor):
+    out = [f'<li value="{number}">', f"{impact_badge(row)} " if s["ranked"] else ""]
+    out.append(
+        f'<a href="#{anchor}">{row["type"]} {esc(row["title"])}</a> '
+        f"<code>{esc(row['locations'][0])}</code>{review_mark(s, row)}"
+    )
+    if row.get("impact_reason"):
+        out.append(f'<p class="why">{esc(row["impact_reason"])}</p>')
+    out.append("</li>")
+    return "".join(out)
+
+
 def html_item(row, anchor):
     title = row.get("title") or row.get("note", "")
     kind = "" if row["verdict"] == "뚫림" else ' class="plain"'
@@ -235,6 +324,8 @@ def html_item(row, anchor):
             )
         out.append("</ol>")
         review = row.get("review")
+        if row["verdict"] == "뚫림" and row.get("impact"):
+            out.append(f"<p>{impact_badge(row)} {esc(row.get('impact_reason', ''))}</p>")
         if is_refuted(row):
             out.append(
                 f'<div class="fix"><strong>반박 근거</strong> {places(review["locations"])}'
@@ -282,15 +373,18 @@ def render_html(run, rows):
         for row in group:
             number += 1
             anchors[id(row)] = f"r{number}"
-    out.append(f"<h2>뚫림 {len(s['broken'])}건</h2>")
+    out.append(f"<h2>{esc(count_line(s))}</h2>")
     if s["broken"]:
-        out.append('<ol class="broken">')
-        for row in s["broken"]:
-            out.append(
-                f'<li><a href="#{anchors[id(row)]}">{row["type"]} {esc(row["title"])}</a> '
-                f"<code>{esc(row['locations'][0])}</code>{review_mark(s, row)}</li>"
-            )
-        out.append("</ol>")
+        shown, low = split_low(s)
+        if shown:
+            out.append('<ol class="broken">')
+            out += [html_entry(s, n, row, anchors[id(row)]) for n, row in shown]
+            out.append("</ol>")
+        if low:
+            fold = "<details>" if shown else "<details open>"
+            out.append(f'{fold}<summary>영향 낮음 {len(low)}건</summary><div class="body"><ol class="broken">')
+            out += [html_entry(s, n, row, anchors[id(row)]) for n, row in low]
+            out.append("</ol></div></details>")
     else:
         out.append("<p>본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.</p>")
     if s["refuted"]:

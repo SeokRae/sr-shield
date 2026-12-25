@@ -488,6 +488,16 @@ class ScenarioScripts(unittest.TestCase):
             text = (run_dir / name).read_text(encoding="utf-8")
             self.assertIn("일부만 본 유형", text)
             self.assertIn("(진입점 3/12)", text)
+        self.assertIn("남긴 진입점 T01: 이름을 적지 않았습니다", out)
+        rows = self.counted(3, 12, "뚫림")
+        rows[-1]["left"] = ["GET /a, GET /b: 읽지 못함"]
+        self.write(run_dir, rows)
+        self.assertIn("남긴 진입점 T01: GET /a, GET /b: 읽지 못함", self.script("runs.py", "finish", str(run_dir)))
+        for name in ("report.md", "report.html"):
+            self.assertIn("남긴 진입점 T01", (run_dir / name).read_text(encoding="utf-8"))
+        rows[-1]["left"] = "GET /a"
+        self.write(run_dir, rows)
+        self.assertIn("left는", self.script("check_report.py", str(run_dir), code=1))
         self.write(run_dir, self.counted(12, 12, "뚫림"))
         self.assertNotIn("일부만 본 유형", self.script("runs.py", "finish", str(run_dir)))
 

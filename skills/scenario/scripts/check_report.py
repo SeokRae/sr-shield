@@ -285,6 +285,9 @@ def check_entries(run, rows):
         if not whole(seen) or not (total is None or whole(total) and seen <= total):
             errors.append(f"{where}: entries는 0 이상의 seen과 total이어야 하고 seen은 total 이하여야 합니다. 세지 못한 total은 null입니다")
         counts[type_id] = (seen, total)
+        left = row.get("left", [])
+        if not isinstance(left, list) or not all(filled(name) for name in left):
+            errors.append(f'{where}: left는 "이름: 이유" 글의 배열이어야 합니다')
     if not run.get("entries"):
         return errors
     for type_id, group in verdicts.items():

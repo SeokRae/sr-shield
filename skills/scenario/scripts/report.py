@@ -101,6 +101,11 @@ def partial_line(s):
     return f"일부만 본 유형(본 진입점/전체): {types}. 보지 않은 진입점은 판정하지 않았습니다."
 
 
+def left_lines(s):
+    """일부만 본 유형에서 남긴 진입점. 적지 않았으면 적지 않았다고 알린다."""
+    return [f"남긴 진입점 {t}: {'; '.join(s['left'].get(t) or ['이름을 적지 않았습니다'])}" for t in s["partial"]]
+
+
 def impact_of(row):
     return row.get("impact") if row.get("impact") in IMPACTS else UNSET
 
@@ -164,6 +169,7 @@ def summarize(run, rows):
     return {
         "names": names,
         "entries": entries,
+        "left": {r["type"]: r.get("left") for r in rows if is_entries(r)},
         "partial": [t for t in by_type if t in entries and entries[t][0] != entries[t][1]],
         "by_type": by_type,
         "counts": {v: sum(1 for g in by_type.values() if worst(g) == v) for v in VERDICTS},
@@ -189,6 +195,7 @@ def scope_lines(run, s):
         lines.append("본 폴더 밖의 코드는 판정하지 않았습니다.")
     if s["partial"]:
         lines.append(partial_line(s))
+        lines += left_lines(s)
     return lines
 
 

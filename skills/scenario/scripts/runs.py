@@ -172,6 +172,7 @@ def finish(args):
         print("\n".join(report.reply_table(s)))
     if s["partial"]:
         print(report.partial_line(s))
+        print("\n".join(report.left_lines(s)))
     print(report.review_line(s))
     print(f"리포트: {run_dir / 'report.html'}")
     print(f"리포트(마크다운): {run_dir / 'report.md'}")

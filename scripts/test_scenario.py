@@ -79,12 +79,13 @@ class ScenarioScripts(unittest.TestCase):
         row = {
             "type": "T01", "verdict": "뚫림", "locations": [at], "title": HOSTILE_TEXT,
             "path": [{"at": at, "note": HOSTILE_TEXT}], "fix": HOSTILE_TEXT, "test": HOSTILE_TEXT,
-            "impact": "높음", "impact_reason": HOSTILE_TEXT,
+            "impact": "높음", "impact_reason": HOSTILE_TEXT, "precondition": "없음",
         }
         row.update(change)
         row.setdefault("evidence", {v: self.line(v) for v in row["locations"]})
         directive = {"directive": "conf.py:1", "evidence": {"conf.py:1": "SECRET_KEY ="}}
-        return [row, {"type": "T06", "verdict": "해당 없음", "note": HOSTILE_TEXT}, directive]
+        counted = {"type": "T01", "entries": {"seen": 1, "total": 1}}
+        return [row, {"type": "T06", "verdict": "해당 없음", "note": HOSTILE_TEXT}, directive, counted]
 
     def line(self, location):
         name, number = location.rsplit(":", 1)
@@ -342,6 +343,10 @@ class ScenarioScripts(unittest.TestCase):
         return self.rows(locations=[at], path=[{"at": at, "note": "n"}], title=title, impact=impact,
                          impact_reason=f"이유 {title}", fix=title)[0]
 
+    def others(self):
+        rows = self.rows()
+        return [rows[1], rows[3]]
+
     def ranked(self):
         return [
             self.broken(1, "낮음", "기록 없음"),
@@ -349,7 +354,7 @@ class ScenarioScripts(unittest.TestCase):
             self.broken(5, "높음", "남의 권한"),
             self.broken(9, "정하지 못함", "설정에 달림"),
             self.broken(10, "중간", "둘째 중간"),
-        ] + self.rows()[1:2]
+        ] + self.others()
 
     def test_impact_orders_findings_and_folds_low(self):
         run_dir = self.start("--types", "T01,T06")
@@ -371,7 +376,7 @@ class ScenarioScripts(unittest.TestCase):
 
     def test_only_low_is_not_folded_away(self):
         run_dir = self.start("--types", "T01,T06")
-        self.write(run_dir, [self.broken(1, "낮음", "기록 없음")] + self.rows()[1:2])
+        self.write(run_dir, [self.broken(1, "낮음", "기록 없음")] + self.others())
         out = self.script("runs.py", "finish", str(run_dir))
         self.assertIn("| 낮음 | 1 |", out)
         self.assertIn("<details open><summary>영향 낮음 1건", (run_dir / "report.html").read_text(encoding="utf-8"))
@@ -394,16 +399,107 @@ class ScenarioScripts(unittest.TestCase):
 
     def test_rows_without_impact_from_an_older_run_still_render(self):
         run_dir = self.start("--types", "T01,T06")
-        run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
-        del run["impact"]
-        (run_dir / "run.json").write_text(json.dumps(run), encoding="utf-8")
-        rows = self.rows()
-        del rows[0]["impact"], rows[0]["impact_reason"]
+        self.older(run_dir, "impact", "precondition", "entries")
+        rows = self.rows()[:3]
+        del rows[0]["impact"], rows[0]["impact_reason"], rows[0]["precondition"]
         self.write(run_dir, rows)
         out = self.script("runs.py", "finish", str(run_dir))
         self.assertIn("뚫림 1건", out)
         for name in ("report.md", "report.html"):
-            self.assertNotIn("영향", (run_dir / name).read_text(encoding="utf-8"))
+            text = (run_dir / name).read_text(encoding="utf-8")
+            for word in ("영향", "선행 조건", "진입점 1", "일부만 본 유형"):
+                self.assertNotIn(word, text)
+
+    def older(self, run_dir, *fields):
+        run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+        for field in fields:
+            del run[field]
+        (run_dir / "run.json").write_text(json.dumps(run), encoding="utf-8")
+
+    def test_run_from_before_entry_counts_keeps_blocked(self):
+        run_dir = self.start("--types", "T01,T06")
+        self.older(run_dir, "precondition", "entries")
+        rows = self.rows()[:3]
+        del rows[0]["precondition"]
+        rows[0].update(verdict="막힘", note="n")
+        self.write(run_dir, rows)
+        self.script("runs.py", "finish", str(run_dir))
+
+    def test_broken_needs_a_precondition(self):
+        run_dir = self.start("--types", "T01,T06")
+        for value in (None, " ", 3):
+            with self.subTest(value):
+                rows = self.rows(precondition=value)
+                if value is None:
+                    del rows[0]["precondition"]
+                self.write(run_dir, rows)
+                self.assertIn("precondition이 필요", self.script("check_report.py", str(run_dir), code=1))
+
+    def test_precondition_is_shown_as_text(self):
+        run_dir = self.start("--types", "T01,T06")
+        self.write(run_dir, self.rows(precondition="끝난 접수 " + HOSTILE_TEXT))
+        out = self.script("runs.py", "finish", str(run_dir))
+        self.assertIn("(선행 조건 있음)", out)
+        for name in ("report.md", "report.html"):
+            text = (run_dir / name).read_text(encoding="utf-8")
+            self.assertIn("선행 조건: 끝난 접수", text)
+            self.assertNotIn("<script", text)
+        self.write(run_dir, self.rows())
+        self.assertNotIn("(선행 조건 있음)", self.script("runs.py", "finish", str(run_dir)))
+
+    def counted(self, seen, total, verdict="막힘"):
+        rows = self.rows()[:3]
+        if verdict != "뚫림":
+            rows[0].update(verdict=verdict, note="n")
+        return rows + [{"type": "T01", "entries": {"seen": seen, "total": total}}]
+
+    def test_entry_counts_are_required_and_well_formed(self):
+        run_dir = self.start("--types", "T01,T06")
+        self.write(run_dir, self.rows()[:3])
+        self.assertIn("진입점 수 줄이 없습니다", self.script("check_report.py", str(run_dir), code=1))
+        for seen, total in ((2, 1), (-1, 1), (True, 1), ("1", 1), (None, 1), (1, "all")):
+            with self.subTest((seen, total)):
+                self.write(run_dir, self.counted(seen, total, "뚫림"))
+                self.assertIn("entries는", self.script("check_report.py", str(run_dir), code=1))
+        self.write(run_dir, self.counted(1, 1) + [{"type": "T01", "entries": {"seen": 1, "total": 1}}])
+        self.assertIn("하나여야", self.script("check_report.py", str(run_dir), code=1))
+        self.write(run_dir, self.counted(0, 3, "뚫림"))
+        self.assertIn("seen은 1 이상", self.script("check_report.py", str(run_dir), code=1))
+        self.write(run_dir, self.counted(1, 1) + [{"type": "T08", "entries": {"seen": 1, "total": 1}}])
+        self.assertIn("범위의 유형이 아닙니다", self.script("check_report.py", str(run_dir), code=1))
+
+    def test_blocked_needs_every_entry_seen(self):
+        run_dir = self.start("--types", "T01,T06")
+        for seen, total in ((2, 3), (0, 0), (1, None)):
+            with self.subTest((seen, total)):
+                self.write(run_dir, self.counted(seen, total))
+                self.assertIn("막힘이 아닙니다", self.script("check_report.py", str(run_dir), code=1))
+                self.write(run_dir, self.counted(seen, total) + [{"type": "T01", "verdict": "확인하지 못함", "note": "n"}])
+                self.script("runs.py", "finish", str(run_dir))
+        self.write(run_dir, self.counted(3, 3))
+        self.script("runs.py", "finish", str(run_dir))
+
+    def test_partial_coverage_is_shown(self):
+        run_dir = self.start("--types", "T01,T06")
+        self.write(run_dir, self.counted(3, 12, "뚫림"))
+        out = self.script("runs.py", "finish", str(run_dir))
+        self.assertIn("일부만 본 유형(본 진입점/전체): T01 3/12.", out)
+        for name in ("report.md", "report.html"):
+            text = (run_dir / name).read_text(encoding="utf-8")
+            self.assertIn("일부만 본 유형", text)
+            self.assertIn("(진입점 3/12)", text)
+        self.assertIn("남긴 진입점 T01: 이름을 적지 않았습니다", out)
+        rows = self.counted(3, 12, "뚫림")
+        rows[-1]["left"] = ["GET /a, GET /b: 읽지 못함"]
+        self.write(run_dir, rows)
+        self.assertIn("남긴 진입점 T01: GET /a, GET /b: 읽지 못함", self.script("runs.py", "finish", str(run_dir)))
+        for name in ("report.md", "report.html"):
+            self.assertIn("남긴 진입점 T01", (run_dir / name).read_text(encoding="utf-8"))
+        rows[-1]["left"] = "GET /a"
+        self.write(run_dir, rows)
+        self.assertIn("left는", self.script("check_report.py", str(run_dir), code=1))
+        self.write(run_dir, self.counted(12, 12, "뚫림"))
+        self.assertNotIn("일부만 본 유형", self.script("runs.py", "finish", str(run_dir)))
 
     def test_tracked_store_goes_outside(self):
         (self.root / ".sr-shield").mkdir()

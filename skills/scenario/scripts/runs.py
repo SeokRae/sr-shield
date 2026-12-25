@@ -121,6 +121,8 @@ def start(args):
         "types": types,
         "paths": paths,
         "impact": True,
+        "precondition": True,
+        "entries": True,
     }
     (run_dir / "run.json").write_text(json.dumps(run, ensure_ascii=False) + "\n", encoding="utf-8")
     if reason:
@@ -168,6 +170,9 @@ def finish(args):
     if s["broken"]:
         print(report.count_line(s))
         print("\n".join(report.reply_table(s)))
+    if s["partial"]:
+        print(report.partial_line(s))
+        print("\n".join(report.left_lines(s)))
     print(report.review_line(s))
     print(f"리포트: {run_dir / 'report.html'}")
     print(f"리포트(마크다운): {run_dir / 'report.md'}")

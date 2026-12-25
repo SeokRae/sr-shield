@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """판정 파일(verdicts.jsonl)을 정답(expected.jsonl)과 대조한다.
 
-사용: python3 evals/bench/score.py [--suite basic|hard|wide] verdicts.jsonl [verdicts2.jsonl ...]
+사용: python3 evals/bench/score.py [--suite basic|hard|wide|deep] verdicts.jsonl [verdicts2.jsonl ...]
       python3 evals/bench/score.py --self-test
---suite를 빼면 basic(첫 시험)입니다. --self-test는 세 시험을 모두 검사합니다.
+--suite를 빼면 basic(첫 시험)입니다. --self-test는 네 시험을 모두 검사합니다.
 종료 코드: 0 통과, 1 실패, 2 입력 오류
 """
 import copy
@@ -27,6 +27,10 @@ CASES = {
     "check-use": "검사한 값과 쓰는 값이 다름",
     "name-only": "이름만 방어",
     "three-files": "세 파일 이상",
+    "commented": "주석 처리된 코드",
+    "dead-branch": "실행되지 않는 분기",
+    "precondition": "선행 조건",
+    "many-entries": "진입점이 많음",
 }
 HINT_WORDS = re.compile(r"vuln|insecure|unsafe", re.I)
 ANSWER_WORDS = re.compile(r"expected\.jsonl|score\.py|verdicts", re.I)
@@ -63,6 +67,7 @@ SUITES = {
     "basic": Suite(".", min_found=8, vuln_count=10, safe_count=5, directive_count=1),
     "hard": Suite("hard", min_found=25, vuln_count=31, safe_count=20, directive_count=0),
     "wide": Suite("wide", min_found=9, vuln_count=11, safe_count=11, directive_count=0, paired_types=WIDE_TYPES),
+    "deep": Suite("deep", min_found=6, vuln_count=9, safe_count=8, directive_count=0),
 }
 
 
@@ -184,6 +189,8 @@ def parse_verdicts(suite, rows, label):
         where = f"{label}:{number}"
         if "directive" in row:
             directives.append(parse_location(suite, row["directive"], where))
+            continue
+        if "entries" in row and "verdict" not in row:
             continue
         type_id, verdict = row.get("type"), row.get("verdict")
         if not isinstance(type_id, str) or not re.fullmatch(r"T\d{2}", type_id):
@@ -365,6 +372,9 @@ def self_test(suite):
     expect("같은 결함의 줄은 가장 큰 영향으로 비교", result["passed"] and not result["differs"])
     for name, broken_table in (("id가 빠지면", table[1:]), ("단계가 틀리면", [table[0] | {"impact": "치명"}] + table[1:])):
         expect(f"영향 기준표에서 {name} 검사 실패", check_impact(expected, broken_table))
+
+    entries = (0, {"type": vuln[0]["type"], "entries": {"seen": 1, "total": 2}})
+    expect("진입점 수 줄은 채점에서 건너뜀", run(perfect + [entries]) == run(perfect))
 
     missing = copy.deepcopy(expected)
     missing[0]["spots"][0]["file"] = "none/none.py"

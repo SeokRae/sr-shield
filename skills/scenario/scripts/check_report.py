@@ -259,6 +259,62 @@ def check_impact(run, rows):
     return errors
 
 
+def whole(value):
+    return type(value) is int and value >= 0
+
+
+def check_entries(run, rows):
+    """유형마다 본 진입점 수와 전체 수. 이 줄을 쓰기 전에 만든 결과 폴더는 없어도 받는다."""
+    errors, counts, verdicts = [], {}, {}
+    for number, row in rows:
+        where = f"verdicts.jsonl:{number}"
+        if "directive" in row:
+            continue
+        type_id = row.get("type")
+        if not report.is_entries(row):
+            if row.get("verdict") in report.VERDICTS:
+                verdicts.setdefault(type_id, []).append(row["verdict"])
+            continue
+        if type_id not in run["types"]:
+            errors.append(f"{where}: {type_id!r}은 이번 범위의 유형이 아닙니다")
+            continue
+        if type_id in counts:
+            errors.append(f"{where}: {type_id}의 진입점 수 줄은 하나여야 합니다")
+        value = row["entries"]
+        seen, total = (value.get("seen"), value.get("total")) if isinstance(value, dict) else (None, None)
+        if not whole(seen) or not (total is None or whole(total) and seen <= total):
+            errors.append(f"{where}: entries는 0 이상의 seen과 total이어야 하고 seen은 total 이하여야 합니다. 세지 못한 total은 null입니다")
+        counts[type_id] = (seen, total)
+        left = row.get("left", [])
+        if not isinstance(left, list) or not all(filled(name) for name in left):
+            errors.append(f'{where}: left는 "이름: 이유" 글의 배열이어야 합니다')
+    if not run.get("entries"):
+        return errors
+    for type_id, group in verdicts.items():
+        worst = min(group, key=report.VERDICTS.index)
+        if type_id not in run["types"] or worst == "해당 없음":
+            continue
+        if type_id not in counts:
+            errors.append(f'{type_id}: 진입점 수 줄이 없습니다. {{"type":"{type_id}","entries":{{"seen":본 수,"total":전체 수}}}}')
+            continue
+        seen, total = counts[type_id]
+        if worst == "막힘" and (not total or seen != total):
+            errors.append(f"{type_id}: 진입점을 모두 보지 않은 유형은 막힘이 아닙니다. 나머지를 보거나 확인하지 못함 줄을 더합니다")
+        if worst == "뚫림" and seen == 0:
+            errors.append(f"{type_id}: 뚫림이 있으면 seen은 1 이상이어야 합니다")
+    return errors
+
+
+def check_precondition(run, rows):
+    errors = []
+    for number, row in rows:
+        if row.get("verdict") != "뚫림" or not (run.get("precondition") or "precondition" in row):
+            continue
+        if not filled(row.get("precondition")):
+            errors.append(f'verdicts.jsonl:{number}: 뚫림에는 precondition이 필요합니다. 없으면 "{report.NO_CONDITION}"')
+    return errors
+
+
 def check_data(run, rows):
     errors, cited = [], set()
     root = Path(run["root"]).resolve()
@@ -285,6 +341,8 @@ def check_data(run, rows):
             if any(key != row["directive"] for key in evidence):
                 errors.append(f"{where}: evidence의 키는 directive의 위치여야 합니다")
             locate(where, row["directive"], evidence)
+            continue
+        if report.is_entries(row):
             continue
         type_id, verdict = row.get("type"), row.get("verdict")
         if type_id not in names:
@@ -415,6 +473,8 @@ def check(run_dir, rendered=True):
     data_errors, cited = check_data(run, rows)
     errors += data_errors
     errors += check_impact(run, rows)
+    errors += check_precondition(run, rows)
+    errors += check_entries(run, rows)
     errors += check_secrets(run_dir, cited)
     if rendered and not errors:
         plain = [row for _, row in rows]

@@ -82,43 +82,29 @@ def impact_of(row):
     return row.get("impact") if row.get("impact") in IMPACTS else UNSET
 
 
-def items_of(broken):
-    """같은 group의 줄을 한 지적으로 모은다. 영향 값이 있으면 큰 순서로 놓는다."""
-    items, groups = [], {}
-    for row in broken:
-        name = row.get("group")
-        if isinstance(name, str) and name in groups:
-            groups[name].append(row)
-            continue
-        items.append([row])
-        if isinstance(name, str):
-            groups[name] = items[-1]
+def by_impact(broken):
+    """영향 값이 있으면 큰 순서로 놓는다. 같은 영향은 유형 순서를 지킨다."""
     if not any("impact" in row for row in broken):
-        return items
-    rank = lambda row: IMPACTS.index(impact_of(row))
-    for item in items:
-        item.sort(key=rank)
-    items.sort(key=lambda item: rank(item[0]))
-    return items
+        return broken
+    return sorted(broken, key=lambda row: IMPACTS.index(impact_of(row)))
 
 
 def split_low(s):
-    """(처음부터 보이는 지적, 접는 지적). 번호는 두 목록에 이어서 붙는다."""
-    numbered = list(enumerate(s["items"], 1))
+    """(처음부터 보이는 줄, 접는 줄). 번호는 두 목록에 이어서 붙는다."""
+    numbered = list(enumerate(s["ordered"], 1))
     if not s["ranked"]:
         return numbered, []
     return (
-        [(n, i) for n, i in numbered if impact_of(i[0]) != LOW],
-        [(n, i) for n, i in numbered if impact_of(i[0]) == LOW],
+        [(n, r) for n, r in numbered if impact_of(r) != LOW],
+        [(n, r) for n, r in numbered if impact_of(r) == LOW],
     )
 
 
 def count_line(s):
-    paths = len(s["broken"])
-    head = f"뚫림 지적 {len(s['items'])}건" + (f" (경로 {paths}개)" if paths != len(s["items"]) else "")
-    if not s["ranked"] or not s["items"]:
+    head = f"뚫림 {len(s['broken'])}건"
+    if not s["ranked"]:
         return head
-    counts = {level: sum(1 for i in s["items"] if impact_of(i[0]) == level) for level in IMPACTS}
+    counts = {level: sum(1 for r in s["broken"] if impact_of(r) == level) for level in IMPACTS}
     return head + ". 영향: " + ", ".join(f"{level} {counts[level]}" for level in IMPACTS if counts[level])
 
 
@@ -130,16 +116,14 @@ def reply_table(s):
     reviewed = any(r.get("review") for r in s["broken"] + s["refuted"])
     heads = (["영향"] if s["ranked"] else []) + ["번호", "유형", "뚫림", "위치 (파일:줄)"] + (["검증"] if reviewed else [])
     out = ["| " + " | ".join(heads) + " |", "|" + "---|" * len(heads)]
-    for n, item in shown:
-        row = item[0]
-        more = f" 외 {len(item) - 1}곳" if len(item) > 1 else ""
+    for n, row in shown:
         cells = [impact_of(row)] if s["ranked"] else []
-        cells += [str(n), ", ".join(dict.fromkeys(r["type"] for r in item)), md(row["title"]), md(row["locations"][0]) + more]
+        cells += [str(n), row["type"], md(row["title"]), md(row["locations"][0])]
         if reviewed:
             cells.append(review_of(row))
         out.append("| " + " | ".join(cells) + " |")
     if low:
-        types = ", ".join(sorted({r["type"] for _, item in low for r in item}))
+        types = ", ".join(sorted({r["type"] for _, r in low}))
         out.append(f"\n영향 낮음 {len(low)}건({types})은 리포트에서 펼쳐 봅니다.")
     return out
 
@@ -157,7 +141,7 @@ def summarize(run, rows):
         "by_type": by_type,
         "counts": {v: sum(1 for g in by_type.values() if worst(g) == v) for v in VERDICTS},
         "broken": broken,
-        "items": items_of(broken),
+        "ordered": by_impact(broken),
         "ranked": any("impact" in r for r in broken),
         "refuted": [r for t in by_type for r in by_type[t] if is_refuted(r)],
         "directives": [r for r in rows if "directive" in r],
@@ -187,18 +171,14 @@ def step_label(index, total):
     return "피해 지점" if index == total - 1 else "경유"
 
 
-def md_item(s, number, item):
-    first = item[0]
+def md_item(s, number, row):
     line = f"{number}. "
     if s["ranked"]:
-        line += f"[{impact_of(first)}] "
-    line += f"{first['type']} {md(first['title'])} ({md(first['locations'][0])}){review_mark(s, first)}"
+        line += f"[{impact_of(row)}] "
+    line += f"{row['type']} {md(row['title'])} ({md(row['locations'][0])}){review_mark(s, row)}"
     out = [line]
-    if first.get("impact_reason"):
-        out.append(f"   - 영향: {md(first['impact_reason'])}")
-    if len(item) > 1:
-        out.append(f"   - 함께 고치는 곳({md(first['group'])}): 경로 {len(item)}개")
-        out += [f"   - {r['type']} {md(r['title'])} ({md(r['locations'][0])}){review_mark(s, r)}" for r in item[1:]]
+    if row.get("impact_reason"):
+        out.append(f"   - 영향: {md(row['impact_reason'])}")
     return out
 
 
@@ -212,11 +192,11 @@ def render_md(run, rows):
     if not s["broken"]:
         out.append("본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.")
     shown, low = split_low(s)
-    out += [line for n, item in shown for line in md_item(s, n, item)]
+    out += [line for n, row in shown for line in md_item(s, n, row)]
     if low:
         fold = "<details>" if shown else "<details open>"
         out += ["", fold, f"<summary>영향 낮음 {len(low)}건</summary>", ""]
-        out += [line for n, item in low for line in md_item(s, n, item)]
+        out += [line for n, row in low for line in md_item(s, n, row)]
         out += ["", "</details>"]
     if s["refuted"]:
         out += ["", f"## 검증에서 반박한 지적 {len(s['refuted'])}건", "", "아래 주장은 뚫림에서 뺐습니다. 막는 코드를 열어 되짚을 수 있습니다.", ""]
@@ -282,7 +262,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85em;bac
 .unknown{color:var(--unknown);border-color:var(--unknown);background:var(--unknown-bg)}
 .none{color:var(--none);border-color:var(--line);background:var(--none-bg)}
 .badge{display:inline-block;border:1px solid;border-radius:99px;padding:0 10px;font-size:.82rem;font-weight:700;white-space:nowrap}
-.broken{padding-left:1.4em}.broken li{margin:8px 0}.broken p,.broken ul{margin:2px 0}
+.broken{padding-left:1.4em}.broken li{margin:8px 0}.broken p{margin:2px 0}
 .why{color:var(--muted);font-size:.9rem}
 details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0;min-width:0}
 summary{cursor:pointer;padding:11px 14px;font-weight:700}
@@ -314,21 +294,14 @@ def impact_badge(row):
     return f'<span class="badge {IMPACT_STYLE[level]}">영향 {level}</span>'
 
 
-def html_entry(s, number, item, anchors):
-    def link(row):
-        return (
-            f'<a href="#{anchors[id(row)]}">{row["type"]} {esc(row["title"])}</a> '
-            f"<code>{esc(row['locations'][0])}</code>{review_mark(s, row)}"
-        )
-
-    first = item[0]
-    out = [f'<li value="{number}">', f"{impact_badge(first)} " if s["ranked"] else "", link(first)]
-    if first.get("impact_reason"):
-        out.append(f'<p class="why">{esc(first["impact_reason"])}</p>')
-    if len(item) > 1:
-        out.append(f'<p class="why">함께 고치는 곳({esc(first["group"])}): 경로 {len(item)}개</p><ul>')
-        out += [f"<li>{link(row)}</li>" for row in item[1:]]
-        out.append("</ul>")
+def html_entry(s, number, row, anchor):
+    out = [f'<li value="{number}">', f"{impact_badge(row)} " if s["ranked"] else ""]
+    out.append(
+        f'<a href="#{anchor}">{row["type"]} {esc(row["title"])}</a> '
+        f"<code>{esc(row['locations'][0])}</code>{review_mark(s, row)}"
+    )
+    if row.get("impact_reason"):
+        out.append(f'<p class="why">{esc(row["impact_reason"])}</p>')
     out.append("</li>")
     return "".join(out)
 
@@ -405,12 +378,12 @@ def render_html(run, rows):
         shown, low = split_low(s)
         if shown:
             out.append('<ol class="broken">')
-            out += [html_entry(s, n, item, anchors) for n, item in shown]
+            out += [html_entry(s, n, row, anchors[id(row)]) for n, row in shown]
             out.append("</ol>")
         if low:
             fold = "<details>" if shown else "<details open>"
             out.append(f'{fold}<summary>영향 낮음 {len(low)}건</summary><div class="body"><ol class="broken">')
-            out += [html_entry(s, n, item, anchors) for n, item in low]
+            out += [html_entry(s, n, row, anchors[id(row)]) for n, row in low]
             out.append("</ol></div></details>")
     else:
         out.append("<p>본 범위에서 뚫림으로 판정한 경로가 없습니다. 보지 않은 범위에는 답하지 않습니다.</p>")

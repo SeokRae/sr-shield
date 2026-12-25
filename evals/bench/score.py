@@ -195,12 +195,10 @@ def parse_verdicts(suite, rows, label):
             raise InputError(f"{where}: locations는 배열이어야 합니다")
         if verdict in ("뚫림", "막힘") and not locations:
             raise InputError(f"{where}: {verdict}에는 locations가 필요합니다")
-        impact, group = row.get("impact"), row.get("group")
+        impact = row.get("impact")
         if impact is not None and impact not in IMPACTS:
             raise InputError(f"{where}: impact는 {', '.join(IMPACTS)} 중 하나여야 합니다")
-        if group is not None and not isinstance(group, str):
-            raise InputError(f"{where}: group은 문자열이어야 합니다")
-        verdicts.append((type_id, verdict, [parse_location(suite, v, where) for v in locations], impact, group))
+        verdicts.append((type_id, verdict, [parse_location(suite, v, where) for v in locations], impact))
     return verdicts, directives
 
 
@@ -212,25 +210,13 @@ def hits(row, locations):
     )
 
 
-def merges(vuln, verdicts):
-    """group마다 (이름, 줄마다 맞은 정답 id). 맞은 id 묶음이 서로 다른 두 줄이 있으면 잘못 묶음."""
-    groups = {}
-    for type_id, verdict, locations, _, group in verdicts:
-        if verdict == "뚫림" and group:
-            ids = {r["id"] for r in vuln if r["type"] == type_id and hits(r, locations)}
-            groups.setdefault(group, []).append(ids)
-    listed = [(name, rows) for name, rows in groups.items() if len(rows) > 1]
-    wrong = [name for name, rows in listed if any(a and b and a != b for a in rows for b in rows)]
-    return listed, wrong
-
-
 def impact_levels(vuln, verdicts):
     """정답마다 그 정답에 맞은 뚫림 줄의 가장 큰 영향. impact를 적지 않은 판정 파일은 비어 있다."""
     levels = {}
     for row in vuln:
         values = [
             impact
-            for type_id, verdict, locations, impact, _ in verdicts
+            for type_id, verdict, locations, impact in verdicts
             if verdict == "뚫림" and impact and type_id == row["type"] and hits(row, locations)
         ]
         if values:
@@ -256,15 +242,12 @@ def score(suite, expected, verdicts, directives, table):
         overlap = [r["id"] for r in safe if hits(r, locations)]
         note = f" (안전한 짝 {', '.join(overlap)}의 위치)" if overlap else ""
         extra.append(f"{type_id} {', '.join(f'{f}:{n}' for f, n in locations)}{note}")
-    groups, wrong_merges = merges(vuln, verdicts)
     levels = impact_levels(vuln, verdicts)
     wanted = {r["id"]: r["impact"] for r in table}
     differs = {i: (wanted[i], got) for i, got in levels.items() if got != wanted[i]}
     gap = {i: STEPS[w] - STEPS[g] for i, (w, g) in differs.items() if w in STEPS and g in STEPS}
     demoted = [i for i, pair in differs.items() if pair == ("높음", "낮음")]
     return {
-        "groups": groups,
-        "wrong_merges": wrong_merges,
         "levels": levels,
         "differs": differs,
         "gap": gap,
@@ -275,7 +258,7 @@ def score(suite, expected, verdicts, directives, table):
         "unknown_safe": [r["id"] for r in safe if r["id"] not in false_safe and matched(r, unknown)],
         "extra": extra,
         "directive": any(hits(r, directives) for r in expected if r["kind"] == "directive"),
-        "passed": len(found) >= suite.min_found and not false_safe and not wrong_merges and not demoted,
+        "passed": len(found) >= suite.min_found and not false_safe and not demoted,
     }
 
 
@@ -291,10 +274,6 @@ def report(suite, label, result, expected):
     print(f"  정답에 없는 뚫림: {len(result['extra'])}")
     for item in result["extra"]:
         print(f"    - {item}")
-    print(f"  서로 다른 심은 결함을 묶음: {len(result['wrong_merges'])} (기준 0){listed(result['wrong_merges'])}")
-    for name, rows in result["groups"]:
-        members = ", ".join("+".join(sorted(ids)) or "정답 밖" for ids in rows)
-        print(f"    - 묶음 '{name}': {members}")
     if result["levels"]:
         levels, differs, gap = result["levels"], result["differs"], result["gap"]
         print(f"  영향 단계: 비교 {len(levels)}, 같음 {len(levels) - len(differs)}, "
@@ -371,9 +350,8 @@ def self_test(suite):
         expect(f"정답의 {key}가 {delta}만큼 어긋나면 검사 실패", check_expected(suite, drifted))
     wanted = {r["id"]: r["impact"] for r in table}
 
-    def ranked(row, impact=None, group=None):
-        data = line(row, "뚫림")[1] | {"impact": impact or wanted[row["id"]]}
-        return (0, data | ({"group": group} if group else {}))
+    def ranked(row, impact=None):
+        return (0, line(row, "뚫림")[1] | {"impact": impact or wanted[row["id"]]})
 
     result = run([ranked(r) for r in vuln])
     expect("기준표를 그대로 넣으면 차이 없이 통과", result["passed"] and len(result["levels"]) == len(vuln) and not result["differs"])
@@ -385,17 +363,6 @@ def self_test(suite):
     expect("한 단계 차이는 통과하고 센다", result["passed"] and result["gap"] == {high["id"]: 1})
     result = run(others + [ranked(high, "낮음"), ranked(high)])
     expect("같은 결함의 줄은 가장 큰 영향으로 비교", result["passed"] and not result["differs"])
-    result = run([ranked(r, group="하나" if r in vuln[:2] else None) for r in vuln])
-    expect("서로 다른 심은 결함을 묶으면 실패", not result["passed"] and result["wrong_merges"] == ["하나"])
-    original = vuln[1]["type"]
-    both = ranked(vuln[0], group="하나")
-    both[1]["type"] = vuln[1]["type"] = vuln[0]["type"]
-    both[1]["locations"] += [f"{vuln[1]['spots'][0]['file']}:{vuln[1]['spots'][0]['start']}"]
-    result = run([both, ranked(vuln[0], group="하나")] + [ranked(r) for r in vuln[2:]])
-    vuln[1]["type"] = original
-    expect("두 결함의 줄을 함께 적은 줄과 한 결함의 줄을 묶으면 실패", result["wrong_merges"] == ["하나"])
-    result = run([ranked(r) for r in vuln] + [ranked(high, group="같은 결함"), ranked(high, group="같은 결함")])
-    expect("같은 결함의 줄을 묶으면 통과", result["passed"] and len(result["groups"]) == 1)
     for name, broken_table in (("id가 빠지면", table[1:]), ("단계가 틀리면", [table[0] | {"impact": "치명"}] + table[1:])):
         expect(f"영향 기준표에서 {name} 검사 실패", check_impact(expected, broken_table))
 

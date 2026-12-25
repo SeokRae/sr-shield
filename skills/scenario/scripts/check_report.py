@@ -240,9 +240,9 @@ def filled(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def check_rank(run, rows):
-    """뚫림 줄의 영향과 묶음. impact를 쓰기 전에 만든 결과 폴더는 필드가 없어도 받는다."""
-    errors, groups = [], {}
+def check_impact(run, rows):
+    """뚫림 줄의 영향. impact를 쓰기 전에 만든 결과 폴더는 필드가 없어도 받는다."""
+    errors = []
     for number, row in rows:
         if row.get("verdict") != "뚫림":
             continue
@@ -251,25 +251,11 @@ def check_rank(run, rows):
         if impact is None:
             if run.get("impact") or "impact_reason" in row:
                 errors.append(f"{where}: 뚫림에는 impact가 필요합니다")
-        else:
-            if impact not in report.IMPACTS:
-                errors.append(f"{where}: impact는 {', '.join(report.IMPACTS)} 중 하나여야 합니다")
-            if not filled(row.get("impact_reason")):
-                errors.append(f"{where}: impact에는 impact_reason이 필요합니다")
-        if "group" in row:
-            if filled(row["group"]):
-                groups.setdefault(row["group"], []).append((where, str(row.get("fix")).strip()))
-            else:
-                errors.append(f"{where}: group은 빈 글이 아닌 문자열이어야 합니다")
-    for members in groups.values():
-        if len(members) < 2:
-            errors.append(f"{members[0][0]}: 이 group은 뚫림 한 줄에만 있습니다. 이름을 맞추거나 group을 지웁니다")
-        elif len({fix for _, fix in members}) > 1:
-            lines = ", ".join(where.rsplit(":", 1)[1] for where, _ in members)
-            errors.append(
-                f"{members[0][0]}: 같은 group인 {lines}번 줄의 fix가 서로 다릅니다. 그 줄들의 group을 지웁니다. "
-                "변경 하나만으로 모든 경로가 막힐 때에만 fix를 그 변경 하나로 똑같이 적고 group을 남깁니다"
-            )
+            continue
+        if impact not in report.IMPACTS:
+            errors.append(f"{where}: impact는 {', '.join(report.IMPACTS)} 중 하나여야 합니다")
+        if not filled(row.get("impact_reason")):
+            errors.append(f"{where}: impact에는 impact_reason이 필요합니다")
     return errors
 
 
@@ -428,7 +414,7 @@ def check(run_dir, rendered=True):
     rows, errors = read_rows(run_dir)
     data_errors, cited = check_data(run, rows)
     errors += data_errors
-    errors += check_rank(run, rows)
+    errors += check_impact(run, rows)
     errors += check_secrets(run_dir, cited)
     if rendered and not errors:
         plain = [row for _, row in rows]

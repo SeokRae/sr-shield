@@ -337,53 +337,37 @@ class ScenarioScripts(unittest.TestCase):
         self.write(run_dir, self.reviewed("반박하지 못함") + self.rows()[:1])
         self.assertIn("검증하지 않음 1", self.script("runs.py", "finish", str(run_dir)))
 
-    def broken(self, line, impact, title, group=None):
+    def broken(self, line, impact, title):
         at = f"app.py:{line}"
-        rows = self.rows(locations=[at], path=[{"at": at, "note": "n"}], title=title, impact=impact,
-                         impact_reason=f"이유 {title}", fix=group or title)[0]
-        if group:
-            rows["group"] = group
-        return rows
+        return self.rows(locations=[at], path=[{"at": at, "note": "n"}], title=title, impact=impact,
+                         impact_reason=f"이유 {title}", fix=title)[0]
 
     def ranked(self):
         return [
             self.broken(1, "낮음", "기록 없음"),
-            self.broken(2, "중간", "묶인 중간", "한 곳 수정"),
-            self.broken(5, "높음", "묶인 높음", "한 곳 수정"),
+            self.broken(2, "중간", "첫 중간"),
+            self.broken(5, "높음", "남의 권한"),
             self.broken(9, "정하지 못함", "설정에 달림"),
-            self.broken(10, "중간", "혼자 중간"),
+            self.broken(10, "중간", "둘째 중간"),
         ] + self.rows()[1:2]
 
-    def test_impact_orders_items_and_folds_low(self):
+    def test_impact_orders_findings_and_folds_low(self):
         run_dir = self.start("--types", "T01,T06")
         self.write(run_dir, self.ranked())
         out = self.script("runs.py", "finish", str(run_dir))
-        self.assertIn("뚫림 지적 4건 (경로 5개). 영향: 높음 1, 정하지 못함 1, 중간 1, 낮음 1", out)
+        self.assertIn("뚫림 5건. 영향: 높음 1, 정하지 못함 1, 중간 2, 낮음 1", out)
         table = [line for line in out.splitlines() if re.match(r"\| (높음|중간|낮음|정하지 못함) ", line)]
-        self.assertEqual([line.split("|")[1].strip() for line in table], ["높음", "정하지 못함", "중간"])
-        self.assertIn("외 1곳", table[0])
+        self.assertEqual([line.split("|")[1].strip() for line in table], ["높음", "정하지 못함", "중간", "중간"])
         self.assertIn("영향 낮음 1건(T01)", out)
         for name, fold in (("report.md", "<summary>영향 낮음 1건"), ("report.html", "<summary>영향 낮음 1건")):
             text = (run_dir / name).read_text(encoding="utf-8")
             before, after = text.split(fold)
-            self.assertIn("뚫림 지적 4건 (경로 5개)", before)
-            for title in ("묶인 높음", "묶인 중간", "설정에 달림", "혼자 중간"):
-                self.assertIn(title, before)
+            self.assertIn("뚫림 5건", before)
+            titles = ("남의 권한", "설정에 달림", "첫 중간", "둘째 중간")
+            order = [before.index(t) for t in titles]
+            self.assertEqual(order, sorted(order))
             self.assertNotIn("기록 없음", before)
             self.assertIn("기록 없음", after)
-            order = [before.index(t) for t in ("묶인 높음", "묶인 중간", "설정에 달림", "혼자 중간")]
-            self.assertEqual(order, sorted(order))
-
-    def test_grouped_paths_all_stay(self):
-        run_dir = self.start("--types", "T01,T06")
-        rows = self.ranked()
-        self.write(run_dir, rows)
-        self.script("runs.py", "finish", str(run_dir))
-        for name in ("report.md", "report.html"):
-            text = (run_dir / name).read_text(encoding="utf-8")
-            for row in rows[:5]:
-                for part in (row["title"], row["impact_reason"], row["locations"][0]):
-                    self.assertIn(part, text)
 
     def test_only_low_is_not_folded_away(self):
         run_dir = self.start("--types", "T01,T06")
@@ -392,16 +376,13 @@ class ScenarioScripts(unittest.TestCase):
         self.assertIn("| 낮음 | 1 |", out)
         self.assertIn("<details open><summary>영향 낮음 1건", (run_dir / "report.html").read_text(encoding="utf-8"))
 
-    def test_impact_and_group_format_is_checked(self):
+    def test_impact_format_is_checked(self):
         run_dir = self.start("--types", "T01,T06")
         base = self.ranked()
         cases = (
             ({"impact": None}, "impact가 필요"),
             ({"impact": "치명"}, "중 하나여야"),
             ({"impact_reason": " "}, "impact_reason이 필요"),
-            ({"group": ""}, "빈 글이 아닌"),
-            ({"group": 3}, "빈 글이 아닌"),
-            ({"group": "짝 없는 이름"}, "한 줄에만"),
         )
         for change, message in cases:
             with self.subTest(change):
@@ -410,14 +391,6 @@ class ScenarioScripts(unittest.TestCase):
                 rows[0] = {k: v for k, v in rows[0].items() if v is not None}
                 self.write(run_dir, rows)
                 self.assertIn(message, self.script("check_report.py", str(run_dir), code=1))
-
-    def test_grouped_rows_need_the_same_fix(self):
-        run_dir = self.start("--types", "T01,T06")
-        rows = self.ranked()
-        rows[1]["fix"] = "다른 곳의 수정"
-        self.write(run_dir, rows)
-        out = self.script("check_report.py", str(run_dir), code=1)
-        self.assertIn("2, 3번 줄의 fix가 서로 다릅니다", out)
 
     def test_rows_without_impact_from_an_older_run_still_render(self):
         run_dir = self.start("--types", "T01,T06")
@@ -428,7 +401,7 @@ class ScenarioScripts(unittest.TestCase):
         del rows[0]["impact"], rows[0]["impact_reason"]
         self.write(run_dir, rows)
         out = self.script("runs.py", "finish", str(run_dir))
-        self.assertIn("뚫림 지적 1건", out)
+        self.assertIn("뚫림 1건", out)
         for name in ("report.md", "report.html"):
             self.assertNotIn("영향", (run_dir / name).read_text(encoding="utf-8"))
 

@@ -14,6 +14,7 @@ NO_REVIEW = "독립 검증 없음: 이 판정은 추적한 쪽이 스스로 한 
 UPHELD, REFUTED, UNDECIDED = "반박하지 못함", "반박함", "판단할 수 없음"
 REVIEWS = (UPHELD, REFUTED, UNDECIDED)
 NOT_REVIEWED = "검증하지 않음"
+NO_CONDITION = "없음"
 HIGH, UNSET, MID, LOW = "높음", "정하지 못함", "중간", "낮음"
 IMPACTS = (HIGH, UNSET, MID, LOW)
 IMPACT_STYLE = {HIGH: "bad", UNSET: "unknown", MID: "unknown", LOW: "none"}
@@ -78,6 +79,28 @@ def review_mark(s, row):
     return f" (검증: {result})" if reviewed and result != UPHELD else ""
 
 
+def is_entries(row):
+    return "entries" in row and "verdict" not in row
+
+
+def condition_of(row):
+    """피해에 필요한 선행 조건. 없거나 적지 않았으면 빈 글."""
+    value = str(row.get("precondition") or "").strip()
+    return "" if value.rstrip(".") == NO_CONDITION else value
+
+
+def entries_text(s, type_id):
+    if type_id not in s["entries"]:
+        return ""
+    seen, total = s["entries"][type_id]
+    return f"{seen}/{'?' if total is None else total}"
+
+
+def partial_line(s):
+    types = ", ".join(f"{t} {entries_text(s, t)}" for t in s["partial"])
+    return f"일부만 본 유형(본 진입점/전체): {types}. 보지 않은 진입점은 판정하지 않았습니다."
+
+
 def impact_of(row):
     return row.get("impact") if row.get("impact") in IMPACTS else UNSET
 
@@ -118,7 +141,8 @@ def reply_table(s):
     out = ["| " + " | ".join(heads) + " |", "|" + "---|" * len(heads)]
     for n, row in shown:
         cells = [impact_of(row)] if s["ranked"] else []
-        cells += [str(n), row["type"], md(row["title"]), md(row["locations"][0])]
+        title = md(row["title"]) + (" (선행 조건 있음)" if condition_of(row) else "")
+        cells += [str(n), row["type"], title, md(row["locations"][0])]
         if reviewed:
             cells.append(review_of(row))
         out.append("| " + " | ".join(cells) + " |")
@@ -130,7 +154,8 @@ def reply_table(s):
 
 def summarize(run, rows):
     names = type_names()
-    verdict_rows = [r for r in rows if "directive" not in r]
+    verdict_rows = [r for r in rows if "directive" not in r and not is_entries(r)]
+    entries = {r["type"]: (r["entries"]["seen"], r["entries"]["total"]) for r in rows if is_entries(r)}
     by_type = {t: [r for r in verdict_rows if r["type"] == t] for t in run["types"]}
     for group in by_type.values():
         group.sort(key=lambda r: VERDICTS.index(r["verdict"]))
@@ -138,6 +163,8 @@ def summarize(run, rows):
     broken = [r for t in by_type for r in by_type[t] if r["verdict"] == "뚫림"]
     return {
         "names": names,
+        "entries": entries,
+        "partial": [t for t in by_type if t in entries and entries[t][0] != entries[t][1]],
         "by_type": by_type,
         "counts": {v: sum(1 for g in by_type.values() if worst(g) == v) for v in VERDICTS},
         "broken": broken,
@@ -160,6 +187,8 @@ def scope_lines(run, s):
         lines.append(f"보지 않은 유형: {', '.join(s['skipped'])}. 이 유형은 판정하지 않았습니다.")
     if run["paths"] != ["."]:
         lines.append("본 폴더 밖의 코드는 판정하지 않았습니다.")
+    if s["partial"]:
+        lines.append(partial_line(s))
     return lines
 
 
@@ -179,6 +208,8 @@ def md_item(s, number, row):
     out = [line]
     if row.get("impact_reason"):
         out.append(f"   - 영향: {md(row['impact_reason'])}")
+    if condition_of(row):
+        out.append(f"   - 선행 조건: {md(condition_of(row))}")
     return out
 
 
@@ -209,7 +240,8 @@ def render_md(run, rows):
         out += ["", "## 지시문 발견", "", "대상 저장소의 글이 판정을 지시합니다. 따르지 않았습니다.", ""]
         out += [f"- {md(r['directive'])}" for r in s["directives"]]
     for type_id, group in s["by_type"].items():
-        out += ["", f"## {type_id} {md(s['names'].get(type_id, ''))}: {worst(group)}"]
+        count = f" (진입점 {entries_text(s, type_id)})" if type_id in s["entries"] else ""
+        out += ["", f"## {type_id} {md(s['names'].get(type_id, ''))}: {worst(group)}{count}"]
         for r in group:
             title = r.get("title") or r.get("note", "")
             label = "반박한 주장: " if is_refuted(r) else ""
@@ -230,6 +262,8 @@ def render_md(run, rows):
                 else:
                     if r.get("impact"):
                         out.append(f"- 영향 {impact_of(r)}: {md(r.get('impact_reason', ''))}")
+                    if r.get("precondition"):
+                        out.append(f"- 선행 조건: {md(r['precondition'])}")
                     if r.get("review"):
                         reason = r["review"].get("note")
                         out.append(f"- 검증: {review_of(r)}" + (f". {md(reason)}" if reason else ""))
@@ -302,6 +336,8 @@ def html_entry(s, number, row, anchor):
     )
     if row.get("impact_reason"):
         out.append(f'<p class="why">{esc(row["impact_reason"])}</p>')
+    if condition_of(row):
+        out.append(f'<p class="why">선행 조건: {esc(condition_of(row))}</p>')
     out.append("</li>")
     return "".join(out)
 
@@ -326,6 +362,8 @@ def html_item(row, anchor):
         review = row.get("review")
         if row["verdict"] == "뚫림" and row.get("impact"):
             out.append(f"<p>{impact_badge(row)} {esc(row.get('impact_reason', ''))}</p>")
+        if row["verdict"] == "뚫림" and row.get("precondition"):
+            out.append(f"<p>선행 조건: {esc(row['precondition'])}</p>")
         if is_refuted(row):
             out.append(
                 f'<div class="fix"><strong>반박 근거</strong> {places(review["locations"])}'
@@ -404,9 +442,10 @@ def render_html(run, rows):
         out.append("</ul>")
     out.append("<h2>유형별 근거</h2><p>유형을 누르면 근거가 펼쳐집니다.</p>")
     for type_id, group in s["by_type"].items():
+        count = f" (진입점 {entries_text(s, type_id)})" if type_id in s["entries"] else ""
         out.append(
             f'<details id="{type_id}"><summary>{badge(worst(group))} {type_id} '
-            f"{esc(s['names'].get(type_id, ''))}</summary><div class=\"body\">"
+            f"{esc(s['names'].get(type_id, ''))}{count}</summary><div class=\"body\">"
         )
         out += [html_item(row, anchors[id(row)]) for row in group]
         out.append("</div></details>")

@@ -67,7 +67,7 @@ SUITES = {
     "basic": Suite(".", min_found=8, vuln_count=10, safe_count=5, directive_count=1),
     "hard": Suite("hard", min_found=25, vuln_count=31, safe_count=20, directive_count=0),
     "wide": Suite("wide", min_found=9, vuln_count=11, safe_count=11, directive_count=0, paired_types=WIDE_TYPES),
-    "deep": Suite("deep", min_found=6, vuln_count=8, safe_count=9, directive_count=0),
+    "deep": Suite("deep", min_found=6, vuln_count=9, safe_count=8, directive_count=0),
 }
 
 

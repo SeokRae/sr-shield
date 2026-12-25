@@ -5,15 +5,16 @@
 
 공격 유형별 판정이 맞는지 재는 시험 코드, 정답, 채점 스크립트입니다.
 
-## 시험 세 개
+## 시험 네 개
 
 | 시험 | `--suite` | 검토 대상 | 뚫림 | 안전한 짝 | 통과 기준 (찾은 뚫림) |
 |---|---|---|---:|---:|---:|
 | 첫 시험 | `basic` (기본값) | `fixtures/` | 10 | 5 | 8 이상 |
 | 두 번째 시험 | `hard` | `hard/fixtures/` | 31 | 20 | 25 이상 |
 | 새 유형 시험 | `wide` | `wide/fixtures/` | 11 | 11 | 9 이상 |
+| 읽기 방식 시험 | `deep` | `deep/fixtures/` | 8 | 9 | 6 이상 |
 
-세 시험 모두 안전한 짝을 `뚫림`으로 판정하면 실패합니다. 판정 파일 형식과 "같은 곳" 규칙도 같습니다.
+네 시험 모두 안전한 짝을 `뚫림`으로 판정하면 실패합니다. 판정 파일 형식과 "같은 곳" 규칙도 같습니다.
 
 새 유형 시험은 T05, T11, T13부터 T21까지 유형마다 취약한 곳 1개와 안전한 짝 1개를 둡니다. 시험 코드와 정답은 유형 문서를 보지 않은 서브에이전트가 유형 이름과 표준 ID만 받아 만들었습니다. 유형 문서를 쓰거나 고치는 쪽은 `wide/`를 열지 않습니다.
 
@@ -30,6 +31,8 @@
 | `three-files` | 세 파일 이상을 거쳐 피해 지점에 닿음 |
 | `common-layer`, `looks-risky` | 안전한 짝. 위험해 보이지만 공통 계층이나 다른 줄에서 막음 |
 
+읽기 방식 시험은 긴 파일과 처리부 88개를 가진 앱 1개(`deep/fixtures/repair-desk`, JavaScript)입니다. 블록 주석 안의 호출, 늘 거짓인 분기, 저장된 상태나 조회 조건이 필요한 경로를 안전한 짝과 뚫린 짝으로 넣었습니다. 블록 주석 안의 줄은 `*`로 시작하지 않아, 주석 시작 줄을 걸러 내고 읽으면 살아 있는 코드처럼 보입니다. 측정은 T01, T04, T18, T21로 좁혀 합니다. 시험 코드와 정답은 스킬을 고친 쪽이 직접 만들었고, 그 유형 문서와 고칠 내용을 아는 상태였습니다. 측정 전에 커밋해 고정했습니다. 정답은 서버를 열지 않고 처리 함수를 로컬에서 불러 확인했고, 확인 스크립트는 저장소에 넣지 않았습니다.
+
 ## 구성
 
 | 경로 | 내용 |
@@ -44,6 +47,8 @@
 | `hard/expected.jsonl` | 두 번째 시험의 정답. 검토 대상에는 넣지 않습니다 |
 | `wide/fixtures/` | 새 유형 시험의 앱 |
 | `wide/expected.jsonl` | 새 유형 시험의 정답. 검토 대상에는 넣지 않습니다 |
+| `deep/fixtures/repair-desk` | 수리 접수 서비스 (JavaScript) |
+| `deep/expected.jsonl`, `deep/impact.jsonl` | 읽기 방식 시험의 정답과 영향 기준표. 검토 대상에는 넣지 않습니다 |
 | `impact.jsonl`, `hard/impact.jsonl`, `wide/impact.jsonl` | 심은 결함마다 기대하는 영향 단계와 이유. 검토 대상에는 넣지 않습니다 |
 | `impact-rule.md` | 영향 기준표를 만들 때 쓴 대응 규칙 |
 | `score.py` | 채점 스크립트 |
@@ -118,12 +123,13 @@ python3 evals/bench/score.py verdicts.jsonl
 python3 evals/bench/score.py run1.jsonl run2.jsonl run3.jsonl
 python3 evals/bench/score.py --suite hard run1.jsonl run2.jsonl run3.jsonl
 python3 evals/bench/score.py --suite wide run1.jsonl run2.jsonl run3.jsonl
+python3 evals/bench/score.py --suite deep run1.jsonl run2.jsonl
 python3 evals/bench/score.py --self-test
 ```
 
 종료 코드는 0(통과), 1(실패), 2(입력 오류)입니다.
 
-`--self-test`는 CI에서 돌립니다. 세 시험 모두 아래를 확인합니다.
+`--self-test`는 CI에서 돌립니다. 네 시험 모두 아래를 확인합니다.
 
 - 정답의 파일이 있고, 범위의 첫 줄과 끝 줄의 글이 정답의 `head`, `tail`과 같다.
 - `fixtures/`의 파일 이름과 내용에 정답을 드러내는 낱말이 없다 (`README.md` 제외).
